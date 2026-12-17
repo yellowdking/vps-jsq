@@ -459,8 +459,9 @@ export function renderCardSvg(portfolio, options = {}) {
         bodyBlocks = { visibleCount, hasOverflowRow, creditRow };
     }
 
-    const hSettle = portfolio.hasAsk ? (portfolio.hasAnyFees ? 132 : 108) : 0;
-    const hFooter = showRates ? (theme.sawtooth ? 46 : 38) : (theme.sawtooth ? 20 : 16);
+    const hasFeeSummaryRow = portfolio.hasAsk && (portfolio.pushSettle > 0 || portfolio.escrowSettle > 0);
+    const hSettle = portfolio.hasAsk ? (hasFeeSummaryRow ? 132 : 108) : 0;
+    const hFooter = showRates ? (theme.sawtooth ? 48 : 42) : (theme.sawtooth ? 20 : 16);
     const H = 48 + hTop + hHero + bodyHeight + hSettle + hFooter;
 
     const shell = renderCardShell({ W, H, theme, uid });
@@ -664,7 +665,7 @@ export function renderCardSvg(portfolio, options = {}) {
 
     // Footer rate & date footnote (purely factual, zero marketing fluff)
     if (showRates) {
-        const footY = curY + 18;
+        const footY = curY + 23;
         parts.push(`<line x1="${X_L}" y1="${curY}" x2="${X_R}" y2="${curY}" stroke="${theme.dividerColor}" stroke-width="1" stroke-opacity="0.5"/>`);
         const foreign = [...new Set(active.map((m) => m.currency).filter((c) => c !== portfolio.settleCurrency))];
         const rateTxt = foreign.length > 0

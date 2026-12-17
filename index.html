@@ -10,11 +10,10 @@
 <body class="min-h-dvh flex flex-col items-center justify-start pt-2.5 pb-20 md:py-8 px-3 md:px-6 text-stone-900 dark:text-zinc-100">
 
     <!-- L1: Top Navigation Header -->
-    <header id="appHeader" class="w-full max-w-5xl z-20 mb-3 md:mb-4 flex items-center justify-between gap-1.5 select-none">
-        <div class="flex items-center gap-2 md:gap-3 shrink-0">
+    <header id="appHeader" class="w-full max-w-5xl z-20 mb-3 md:mb-4 flex items-center justify-between gap-1 sm:gap-1.5 select-none">
+        <div class="flex items-center gap-1.5 sm:gap-3 shrink-0">
             <a href="./" class="h-9 flex items-center gap-1.5 shrink-0 focus-visible:outline-none">
                 <span class="text-xl md:text-2xl leading-none">🐔</span>
-                <span class="hidden min-[390px]:inline sm:hidden text-xs font-extrabold tracking-tight text-stone-800 dark:text-zinc-200">VPS</span>
                 <h1 class="hidden sm:inline text-base md:text-lg font-bold tracking-tight text-stone-800 dark:text-zinc-200">VPS 剩余价值</h1>
             </a>
 
@@ -23,15 +22,15 @@
             <div role="tablist" aria-label="模式"
                  class="h-9 p-0.5 rounded-lg bg-[#EAE4D8] dark:bg-zinc-800/90 border border-[#DED8CC] dark:border-zinc-700/70 inline-flex items-center shrink-0">
                 <button type="button" role="tab" id="tabValuationBtn" data-tab="valuation" aria-selected="true"
-                        class="relative h-8 min-w-[44px] md:min-w-[54px] px-2.5 rounded-md text-xs font-bold transition-all aria-selected:bg-white aria-selected:text-stone-900 aria-selected:shadow-sm dark:aria-selected:bg-[#141417] dark:aria-selected:text-amber-400 text-stone-600 dark:text-zinc-400 after:content-[''] after:absolute after:-inset-y-1 after:inset-x-0">估值</button>
+                        class="relative h-8 min-w-[38px] sm:min-w-[54px] px-2 sm:px-2.5 rounded-md text-xs font-bold transition-all aria-selected:bg-white aria-selected:text-stone-900 aria-selected:shadow-sm dark:aria-selected:bg-[#141417] dark:aria-selected:text-amber-400 text-stone-600 dark:text-zinc-400 after:content-[''] after:absolute after:-inset-y-1 after:inset-x-0">估值</button>
                 <button type="button" role="tab" id="tabSplitBtn" data-tab="split" aria-selected="false"
-                        class="relative h-8 min-w-[44px] md:min-w-[54px] px-2.5 rounded-md text-xs font-bold transition-all aria-selected:bg-white aria-selected:text-stone-900 aria-selected:shadow-sm dark:aria-selected:bg-[#141417] dark:aria-selected:text-amber-400 text-stone-600 dark:text-zinc-400 after:content-[''] after:absolute after:-inset-y-1 after:inset-x-0">分摊</button>
+                        class="relative h-8 min-w-[38px] sm:min-w-[54px] px-2 sm:px-2.5 rounded-md text-xs font-bold transition-all aria-selected:bg-white aria-selected:text-stone-900 aria-selected:shadow-sm dark:aria-selected:bg-[#141417] dark:aria-selected:text-amber-400 text-stone-600 dark:text-zinc-400 after:content-[''] after:absolute after:-inset-y-1 after:inset-x-0">分摊</button>
             </div>
         </div>
 
-        <div class="flex items-center gap-1 md:gap-1.5 shrink-0">
+        <div class="flex items-center gap-1 sm:gap-1.5 shrink-0">
             <button type="button" id="navRatePill" aria-haspopup="dialog" aria-expanded="false" title="汇率"
-                    class="relative h-9 px-2 md:px-3 rounded-lg border border-[#DED8CC] dark:border-zinc-700 bg-white/90 dark:bg-zinc-800/80 hover:border-amber-500/60 text-[11px] md:text-xs font-mono tabular-nums font-semibold text-stone-800 dark:text-zinc-200 inline-flex items-center gap-1.5 shrink-0 transition-colors after:content-[''] after:absolute after:-inset-y-1 after:-inset-x-0.5">
+                    class="relative h-9 px-2 sm:px-3 rounded-lg border border-[#DED8CC] dark:border-zinc-700 bg-white/90 dark:bg-zinc-800/80 hover:border-amber-500/60 text-[11px] sm:text-xs font-mono tabular-nums font-semibold text-stone-800 dark:text-zinc-200 inline-flex items-center gap-1 sm:gap-1.5 shrink-0 transition-colors after:content-[''] after:absolute after:-inset-y-1 after:-inset-x-0.5">
                 <span id="rateStatusDot" class="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0"></span>
                 <span id="navRateCompact" class="sm:hidden">USD 6.71</span>
                 <span id="navRateFull" class="hidden sm:inline">1 USD ≈ ¥6.7116</span>
@@ -39,19 +38,19 @@
             </button>
 
             <button type="button" id="shareLinkBtn" aria-label="分享" title="分享"
-                    class="relative w-9 lg:w-auto h-9 lg:px-2.5 rounded-lg border border-[#DED8CC] dark:border-zinc-700 bg-white/90 dark:bg-zinc-800/80 text-stone-600 dark:text-zinc-300 hover:text-amber-600 dark:hover:text-amber-400 hover:border-amber-500/60 inline-flex items-center justify-center gap-1.5 text-xs font-medium shrink-0 transition-colors after:content-[''] after:absolute after:-inset-y-1 after:-inset-x-0.5">
+                    class="relative w-8 sm:w-9 lg:w-auto h-9 lg:px-2.5 rounded-lg border border-[#DED8CC] dark:border-zinc-700 bg-white/90 dark:bg-zinc-800/80 text-stone-600 dark:text-zinc-300 hover:text-amber-600 dark:hover:text-amber-400 hover:border-amber-500/60 inline-flex items-center justify-center gap-1.5 text-xs font-medium shrink-0 transition-colors after:content-[''] after:absolute after:-inset-y-1 after:-inset-x-0.5">
                 <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/></svg>
                 <span class="hidden lg:inline">分享</span>
             </button>
 
             <button type="button" id="resetBtn" aria-label="重置" title="重置"
-                    class="relative w-9 lg:w-auto h-9 lg:px-2.5 rounded-lg border border-[#DED8CC] dark:border-zinc-700 bg-white/90 dark:bg-zinc-800/80 text-stone-600 dark:text-zinc-300 hover:text-amber-600 dark:hover:text-amber-400 hover:border-amber-500/60 inline-flex items-center justify-center gap-1.5 text-xs font-medium shrink-0 transition-colors after:content-[''] after:absolute after:-inset-y-1 after:-inset-x-0.5">
+                    class="relative w-8 sm:w-9 lg:w-auto h-9 lg:px-2.5 rounded-lg border border-[#DED8CC] dark:border-zinc-700 bg-white/90 dark:bg-zinc-800/80 text-stone-600 dark:text-zinc-300 hover:text-amber-600 dark:hover:text-amber-400 hover:border-amber-500/60 inline-flex items-center justify-center gap-1.5 text-xs font-medium shrink-0 transition-colors after:content-[''] after:absolute after:-inset-y-1 after:-inset-x-0.5">
                 <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
                 <span class="hidden lg:inline">重置</span>
             </button>
 
             <button type="button" id="themeToggle" aria-label="切换主题" title="切换主题"
-                    class="relative w-9 h-9 rounded-lg border border-[#DED8CC] dark:border-zinc-700 bg-white/90 dark:bg-zinc-800/80 text-stone-600 dark:text-zinc-300 hover:text-amber-600 dark:hover:text-amber-400 hover:border-amber-500/60 inline-flex items-center justify-center shrink-0 transition-colors after:content-[''] after:absolute after:-inset-y-1 after:-inset-x-0.5">
+                    class="relative w-8 sm:w-9 h-9 rounded-lg border border-[#DED8CC] dark:border-zinc-700 bg-white/90 dark:bg-zinc-800/80 text-stone-600 dark:text-zinc-300 hover:text-amber-600 dark:hover:text-amber-400 hover:border-amber-500/60 inline-flex items-center justify-center shrink-0 transition-colors after:content-[''] after:absolute after:-inset-y-1 after:-inset-x-0.5">
                 <svg class="w-4 h-4 hidden dark:block text-amber-400" fill="currentColor" viewBox="0 0 20 20"><path d="M17.293 13.293A8 8 0 016.707 2.707a8.001 8.001 0 1010.586 10.586z"/></svg>
                 <svg class="w-4 h-4 dark:hidden text-amber-600" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 2a1 1 0 011 1v1a1 1 0 11-2 0V3a1 1 0 011-1zm4 8a4 4 0 11-8 0 4 4 0 018 0zm-.464 4.95l.707.707a1 1 0 001.414-1.414l-.707-.707a1 1 0 00-1.414 1.414zm2.12-10.607a1 1 0 010 1.414l-.706.707a1 1 0 11-1.414-1.414l.707-.707a1 1 0 011.414 0zM17 11a1 1 0 100 2h1a1 1 0 100-2h-1zm-7 4a1 1 0 011 1v1a1 1 0 11-2 0v-1a1 1 0 011-1zM5.05 6.464A1 1 0 106.465 5.05l-.708-.707a1 1 0 00-1.414 1.414l.707.707zm1.414 8.486l-.707.707a1 1 0 01-1.414-1.414l.707-.707a1 1 0 011.414 1.414zM4 11a1 1 0 100-2H3a1 1 0 000 2h1z" clip-rule="evenodd"/></svg>
             </button>
@@ -409,7 +408,7 @@
         </div>
 
         <footer class="mt-3 text-center">
-            <span class="text-[11px] text-[#8C857B] dark:text-zinc-600 font-mono">v3.0.0 // <a href="https://github.com/yellowdking/vps-jsq" target="_blank" rel="noopener noreferrer" class="hover:text-amber-500 transition-colors">yellowdking/vps-jsq</a></span>
+            <span class="text-[11px] text-[#8C857B] dark:text-zinc-600 font-mono">v3.0.1 // <a href="https://github.com/yellowdking/vps-jsq" target="_blank" rel="noopener noreferrer" class="hover:text-amber-500 transition-colors">yellowdking/vps-jsq</a></span>
         </footer>
     </main>
 
@@ -460,10 +459,10 @@
 
     <!-- L4: Unified Card & Trade Post Export Modal (Zero Overlap Flow Layout) -->
     <div id="exportModal" class="fixed inset-0 z-50 hidden flex items-center justify-center bg-black/75 backdrop-blur-sm p-2 sm:p-4">
-        <div class="w-full max-w-4xl max-h-[90dvh] sm:max-h-[85dvh] rounded-2xl border border-[#E5E0D5] dark:border-zinc-800 bg-white dark:bg-[#141417] shadow-2xl flex flex-col overflow-hidden">
+        <div role="dialog" aria-modal="true" aria-labelledby="exportModalTitle" class="w-full max-w-4xl max-h-[90dvh] sm:max-h-[85dvh] rounded-2xl border border-[#E5E0D5] dark:border-zinc-800 bg-white dark:bg-[#141417] shadow-2xl flex flex-col overflow-hidden">
             <!-- Modal Header -->
             <div class="shrink-0 h-12 px-4 border-b border-[#E5E0D5] dark:border-zinc-800 flex items-center justify-between gap-2">
-                <span class="text-sm font-bold text-stone-800 dark:text-zinc-100">导出卡片与帖子</span>
+                <span id="exportModalTitle" class="text-sm font-bold text-stone-800 dark:text-zinc-100">导出卡片与帖子</span>
                 <div class="sm:hidden p-0.5 rounded-lg bg-[#EAE4D8] dark:bg-zinc-800 inline-flex items-center">
                     <button type="button" id="modalTabCardBtn" class="h-7 px-2.5 rounded-md text-xs font-bold">卡片</button>
                     <button type="button" id="modalTabPostBtn" class="h-7 px-2.5 rounded-md text-xs font-bold">帖子</button>

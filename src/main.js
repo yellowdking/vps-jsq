@@ -962,6 +962,13 @@ function recalculateAndRenderResults() {
     const active = p.activeMachines;
     const isMulti = active.length >= 2;
 
+    p.allMachines.forEach((machine, idx) => {
+        const previewEl = document.querySelector(`[data-preview-idx="${idx}"]`);
+        if (previewEl) {
+            previewEl.textContent = `≈ ${sym}${machine.buySettle.toFixed(2)}`;
+        }
+    });
+
     els.receiptTradeDate.textContent = p.tradeDate;
     const valStr = p.totalValue.toFixed(2);
     const [intPart, decPart] = valStr.split('.');

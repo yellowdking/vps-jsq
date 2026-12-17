@@ -1,6 +1,6 @@
 {
   "name": "vps-jsq",
-  "version": "3.0.0",
+  "version": "3.0.1",
   "description": "极简 VPS 剩余价值与拼车分摊计算器，支持多台打包、USDT 实时汇率、动态 SVG 卡片与 Docker 3000 端口部署。",
   "main": "server.js",
   "type": "module",
