@@ -439,6 +439,7 @@ export function renderCardSvg(portfolio, options = {}) {
     };
 
     const hTop = theme.id === 'terminal' ? 40 : theme.id === 'poster' ? 38 : theme.id === 'receipt' ? 24 : 28;
+    const hHeader = 22;
     const hHero = isMulti ? 102 : 144;
 
     let bodyBlocks = [];
@@ -461,8 +462,8 @@ export function renderCardSvg(portfolio, options = {}) {
 
     const hasFeeSummaryRow = portfolio.hasAsk && (portfolio.pushSettle > 0 || portfolio.escrowSettle > 0);
     const hSettle = portfolio.hasAsk ? (hasFeeSummaryRow ? 132 : 108) : 0;
-    const hFooter = showRates ? (theme.sawtooth ? 48 : 42) : (theme.sawtooth ? 20 : 16);
-    const H = 48 + hTop + hHero + bodyHeight + hSettle + hFooter;
+    const hFooter = showRates ? (theme.sawtooth ? 50 : 42) : (theme.sawtooth ? 22 : 18);
+    const H = 48 + hTop + hHeader + hHero + bodyHeight + hSettle + hFooter;
 
     const shell = renderCardShell({ W, H, theme, uid });
     const parts = [];
@@ -485,7 +486,7 @@ export function renderCardSvg(portfolio, options = {}) {
         parts.push(`<text x="${X_R}" y="${curY + 6}" text-anchor="end" class="mono" font-size="11" fill="${theme.textMuted}">${escapeXml(portfolio.tradeDate)}</text>`);
     }
 
-    curY += 22;
+    curY += hHeader;
 
     // Hero Valuation Block
     const totalStr = portfolio.totalValue.toFixed(2);
@@ -697,10 +698,11 @@ export function renderPoolCardSvg(poolResult, options = {}) {
     const visible = members.slice(0, 8);
     const hasMore = members.length > 8;
     const hTop = theme.id === 'terminal' ? 40 : theme.id === 'poster' ? 38 : theme.id === 'receipt' ? 24 : 28;
+    const hHeader = 22;
     const hHero = 96;
     const hRows = (visible.length + (hasMore ? 1 : 0)) * 28 + 18;
-    const hFooter = theme.sawtooth ? 46 : 38;
-    const H = 48 + hTop + hHero + hRows + hFooter;
+    const hFooter = theme.sawtooth ? 50 : 42;
+    const H = 48 + hTop + hHeader + hHero + hRows + hFooter;
 
     const shell = renderCardShell({ W, H, theme, uid });
     const parts = [];
@@ -718,7 +720,7 @@ export function renderPoolCardSvg(poolResult, options = {}) {
         parts.push(`<text x="${X_R}" y="${curY + 6}" text-anchor="end" class="mono" font-size="11" fill="${theme.textMuted}">${escapeXml(`${members.length} 人`)}</text>`);
     }
 
-    curY += 22;
+    curY += hHeader;
     const totalStr = poolResult.totalSettle.toFixed(2);
     const [intPart, decPart] = totalStr.split('.');
     const symW = Math.ceil(estimateTextWidth(sym, 20));
@@ -746,8 +748,8 @@ export function renderPoolCardSvg(poolResult, options = {}) {
 
     curY += hRows;
     parts.push(`<line x1="${X_L}" y1="${curY}" x2="${X_R}" y2="${curY}" stroke="${theme.dividerColor}" stroke-width="1" stroke-opacity="0.5"/>`);
-    parts.push(`<text x="${X_L}" y="${curY + 18}" class="mono" font-size="10" fill="${theme.textMuted}">${escapeXml(`${poolResult.currency}/${poolResult.settleCurrency}`)}</text>`);
-    parts.push(`<text x="${X_R}" y="${curY + 18}" text-anchor="end" class="mono" font-size="10" fill="${theme.textMuted}">${escapeXml(poolResult.tradeDate)}</text>`);
+    parts.push(`<text x="${X_L}" y="${curY + 23}" class="mono" font-size="10" fill="${theme.textMuted}">${escapeXml(`${poolResult.currency}/${poolResult.settleCurrency}`)}</text>`);
+    parts.push(`<text x="${X_R}" y="${curY + 23}" text-anchor="end" class="mono" font-size="10" fill="${theme.textMuted}">${escapeXml(poolResult.tradeDate)}</text>`);
 
     return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><defs>${shell.defs}</defs>${shell.bg}${parts.join('')}</svg>`;
 }

@@ -26,6 +26,13 @@ test('renderCardSvg renders all 6 themes as valid standalone SVG with explicit d
     const portfolio = calculatePortfolioValuation(SAMPLE_STATE, { CNY: 1, USD: 7.0 });
     for (const opt of CARD_THEME_OPTIONS) {
         const svg = renderCardSvg(portfolio, { theme: opt.id, dailyAutoUpdate: true });
+        const hMatch = /viewBox="0 0 480 (\d+)"/.exec(svg);
+        assert.ok(hMatch);
+        const totalH = Number(hMatch[1]);
+        const cardBottom = totalH - 24;
+        const textYs = [...svg.matchAll(/<text [^>]*\by="(\d+(?:\.\d+)?)"/g)].map((m) => Number(m[1]));
+        const maxTextY = Math.max(...textYs);
+        assert.ok(cardBottom - maxTextY >= 18, `${opt.id} footer padding too small: ${cardBottom - maxTextY}`);
         assert.match(svg, /^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" width="480" height="\d+" viewBox="0 0 480 \d+">/);
         assert.match(svg, /<\/svg>$/);
         assert.equal(svg.includes('<foreignObject'), false);
