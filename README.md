@@ -1,23 +1,15 @@
 # 🐔 VPS 剩余价值计算器 (vps-jsq)
 
-一个轻量美观的 VPS 剩余价值计算器，支持多币种实时汇率、自定义汇率、日均成本展示、参数链接分享、Markdown 复制与交易卡片 PNG 导出，开箱即用 **Docker 3000 端口** 部署。
+轻量极简的 VPS 剩余价值与拼车分摊计算器，支持多台打包估值、首购/续费双价格、三方交易费用、12 币种（含 `USDT`）实时汇率、6 套同构矢量卡片 PNG/SVG 导出及每日自动更新 `/card.svg` 外链，开箱即用 **Docker 3000 端口**部署。
 
-![demo](./demo.png)
+## ✨ 核心特性
 
-## ✨ 特性
-
-- 🐳 **Docker 轻量部署**：基于 `nginxinc/nginx-unprivileged:1.27-alpine` 非 root 多阶段构建，默认监听 **3000** 端口，支持 `linux/amd64` 与 `linux/arm64`，内置 `/healthz` 健康检查与 Gzip 压缩
-- 💰 **多币种智能汇率**：支持 CNY / USD / EUR / GBP / JPY / KRW / HKD / TWD / CAD / SGD / AUD，一次拉取全币种缓存 12 小时，支持多源容错、离线参考汇率兜底，且刷新页面不覆盖自定义汇率
-- 📅 **精准日期与日均计算**：基于 UTC 日历天数精确计算剩余天数、剩余价值、日均成本与已到期提示
-- 🖼️ **交易卡片一键导出**：纯前端生成高清 PNG 卡片，支持一键下载与剪贴板复制，无隐私泄露
-- 🔗 **快捷分享与重置**：支持复制 Markdown 详情、URL 参数分享链接（自动还原参数）与一键重置
-- 🎨 **深色 / 浅色主题**：响应式布局，适配 PC 与移动端
-
----
+- **估值与拼车双模式**：支持单台/多台（最高 20 台）打包估值、首购与续费不同价分段摊销、按日期/按剩余天数/精确到时分互转、售价/溢价正反推、附带余额/Push 费/中介费三方分摊，以及零误差拼车分摊（均摊 / 按份额流量）。
+- **同构矢量卡片 & 动态外链**：内置 6 套纯矢量卡片主题（暗金 / 白票 / 终端 / 琥珀 / 冰川 / 海报），前端 3x 高清 PNG/SVG 导出与复制；服务端 `/card.svg` 支持论坛 `[img]` / Markdown 每日自动按北京时间更新剩余天数与价值。
+- **12 币种实时汇率**：支持 CNY / USD / USDT / EUR / GBP / HKD / JPY / SGD / AUD / CAD / TWD / KRW，服务端同源内存缓存 + 客户端多源容错，支持搜索与自定义汇率。
+- **轻量无状态容器**：基于 `node:22-alpine` 零运行时第三方依赖单进程服务（非 root 运行），监听 **3000** 端口，内置内存预压缩静态资源与 `/healthz` 健康检查。
 
 ## 🚀 Docker 部署（端口 3000）
-
-### 方式一：Docker CLI 一键启动
 
 ```bash
 docker run -d \
@@ -27,60 +19,21 @@ docker run -d \
   bbplin/vps-jsq:latest
 ```
 
-启动后访问：`http://<你的服务器IP>:3000`
-健康检查地址：`http://<你的服务器IP>:3000/healthz`
-
-### 方式二：Docker Compose
+或使用 Compose：
 
 ```bash
 docker compose up -d
 ```
 
-`docker-compose.yml` 默认拉取 `bbplin/vps-jsq:latest` 并映射 `3000:3000` 端口。如需本地自行构建，取消 `docker-compose.yml` 中 `build: .` 的注释即可：
-
-```bash
-docker compose up -d --build
-```
-
-### 方式三：本地构建镜像
-
-```bash
-docker build -t vps-jsq:local .
-docker run -d --name vps-jsq -p 3000:3000 --restart unless-stopped vps-jsq:local
-```
-
----
-
 ## 🛠️ 本地开发与测试
 
-本项目使用 Vite + Tailwind CSS，开发服务器与预览服务器均统一使用 **3000** 端口。
-
 ```bash
-# 1. 安装依赖
 npm install
-
-# 2. 运行单元测试
 npm test
-
-# 3. 启动本地开发服务器 (http://localhost:3000)
 npm run dev
-
-# 4. 构建生产环境代码（输出至 dist/）
 npm run build
-
-# 5. 本地预览生产构建 (http://localhost:3000)
-npm run preview
+npm start
 ```
-
----
-
-## ⚙️ GitHub Actions 自动构建
-
-仓库内置 `.github/workflows/docker-publish.yml`：
-- 每次推送到 `main` 分支或提交 PR 时，自动运行单元测试、Vite 生产构建以及 Docker 3000 端口容器冒烟测试
-- 支持自动推送多架构镜像（`linux/amd64`, `linux/arm64`）至 GHCR 及 Docker Hub（在仓库 Secrets 中配置 `DOCKERHUB_USERNAME` 与 `DOCKERHUB_TOKEN` 即可开启自动同步推送到 Docker Hub）
-
----
 
 ## 📝 许可证
 

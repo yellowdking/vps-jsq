@@ -7,7 +7,15 @@ import {
     calculateRemainingValue,
     buildMarkdownSummary,
     parseShareParams,
-    buildShareQuery
+    buildShareQuery,
+    roundCents,
+    getNowUTC8,
+    convertCurrency,
+    calculatePortfolioValuation,
+    calculatePoolShares,
+    encodeStateToQuery,
+    decodeStateFromQuery,
+    buildTradePost
 } from '../src/calculator.js';
 
 test('parseDateUTC validates real calendar dates and rejects invalid ones', () => {
@@ -144,4 +152,182 @@ test('parseShareParams and buildShareQuery round-trip valid parameters and ignor
     });
 
     assert.equal(parseShareParams('?price=-5&currency=XXX&cycle=999&due=bad'), null);
+});
+
+test('roundCents and getNowUTC8 handle IEEE-754 edge cases and UTC+8 midnight accurately', () => {
+    assert.equal(roundCents(1.005), 1.01);
+    assert.equal(roundCents(-1.005), -1.01);
+    // 2026-12-17 16:00:00 UTC === 2026-12-18 00:00:00 UTC+8
+    const utc8 = getNowUTC8(Date.UTC(2026, 11, 17, 16, 0, 0));
+    assert.equal(utc8.date, '2026-12-18');
+    assert.equal(utc8.time, '00:00');
+    assert.equal(utc8.secToMidnight, 86400);
+});
+
+test('FIFO dual pricing handles single-period and pre-paid multi-period renewal accurately', () => {
+    // 100 days left out of 365: strictly uses buy price (36.5) -> 10.00
+    const single = calculateRemainingValue({
+        price: 36.5,
+        renewPrice: 73,
+        hasDiffRenewal: true,
+        rate: 7,
+        cycleDays: 365,
+        tradeDate: '2026-01-01',
+        dueDate: '2026-04-11'
+    });
+    assert.ok(Math.abs(single.remainingOrig - 10) < 1e-9);
+
+    // 465 days left = 1 renewal cycle (365 @ 73) + 100 days of buy cycle (36.5 @ 10) = 83
+    const multi = calculateRemainingValue({
+        price: 36.5,
+        renewPrice: 73,
+        hasDiffRenewal: true,
+        rate: 7,
+        cycleDays: 365,
+        tradeDate: '2026-01-01',
+        dueDate: addDaysISO('2026-01-01', 465)
+    });
+    assert.ok(Math.abs(multi.remainingOrig - 83) < 1e-9);
+});
+
+test('exact time mode prevents 10 days 24 hours rollover bug', () => {
+    const res = calculateRemainingValue({
+        price: 100,
+        rate: 1,
+        cycleDays: 365,
+        tradeDate: '2026-12-17',
+        tradeTime: '10:00',
+        dueDate: '2026-12-27',
+        dueTime: '09:50',
+        useExactTime: true
+    });
+    assert.equal(res.daysRemaining, 10);
+    assert.equal(res.hoursRemaining, 0);
+});
+
+test('portfolio valuation enforces penny reconciliation and 3-party fee conservation', () => {
+    const rates = { CNY: 1, USD: 7, USDT: 7 };
+    const p = calculatePortfolioValuation({
+        machines: [
+            { id: 'm1', name: 'A', price: '36.5', currency: 'USD', cycle: 365, dueDate: '2027-04-11' },
+            { id: 'm2', name: 'B', price: '36.5', currency: 'USDT', cycle: 365, dueDate: '2027-04-11' }
+        ],
+        tradeDate: '2027-01-01',
+        settleCurrency: 'CNY',
+        pricing: { scope: 'bundle', askMode: 'price', askValue: '200', floorInteger: false },
+        fees: {
+            credit: '10',
+            creditCurrency: 'CNY',
+            pushFee: '10.01',
+            pushCurrency: 'CNY',
+            pushPayer: 'split',
+            escrowPct: '5',
+            escrowPayer: 'seller'
+        }
+    }, rates);
+
+    assert.equal(p.totalValue, 150); // 70 + 70 + 10
+    assert.equal(p.askPrice, 200);
+    assert.equal(p.askDelta, 50);
+    // Push 10.01 split -> buyer 5.01, seller 5.00; Escrow 10.00 seller -> seller 10.00
+    assert.equal(p.buyerTotal, 205.01);
+    assert.equal(p.sellerNet, 185);
+    assert.equal(roundCents(p.buyerTotal - p.sellerNet), roundCents(p.pushSettle + p.escrowSettle));
+});
+
+test('convertCurrency short-circuits identical currency cleanly', () => {
+    assert.equal(convertCurrency(123.45, 'USDT', 'USDT', { CNY: 1, USDT: 7.25 }), 123.45);
+});
+
+test('calculatePoolShares allocates cents with zero leakage via BigInt Hamilton method', () => {
+    const equal3 = calculatePoolShares({
+        benchmark: 'renew',
+        method: 'equal',
+        price: '100',
+        currency: 'CNY',
+        settleCurrency: 'CNY',
+        cycle: 30,
+        memberCount: 3
+    }, { CNY: 1 });
+    assert.deepEqual(equal3.members.map((m) => m.amountSettle), [33.34, 33.33, 33.33]);
+
+    const weighted = calculatePoolShares({
+        benchmark: 'renew',
+        method: 'weighted',
+        price: '10',
+        currency: 'CNY',
+        settleCurrency: 'CNY',
+        cycle: 30,
+        members: [
+            { name: 'A', weight: 0.5, days: 30 },
+            { name: 'B', weight: 0.5, days: 30 },
+            { name: 'C', weight: 2, days: 30 }
+        ]
+    }, { CNY: 1 });
+    assert.deepEqual(weighted.members.map((m) => m.amountSettle), [1.67, 1.66, 6.67]);
+});
+
+test('encodeStateToQuery and decodeStateFromQuery round-trip multi-machine and pool states safely', () => {
+    const multiState = {
+        activeTab: 'valuation',
+        valuation: {
+            machines: [
+                {
+                    id: 'm1',
+                    name: '搬瓦工 CN2',
+                    price: '36.99',
+                    currency: 'USD',
+                    cycle: 365,
+                    dueDate: '2027-08-17',
+                    dueTime: '00:00',
+                    hasDiffRenewal: true,
+                    renewPrice: '49.99',
+                    rate: '',
+                    hw: { cpu: '2C', mem: '2G', disk: '40G', traffic: '1TB', bw: '2.5G' },
+                    tags: ['CN2 GIA', '原生IP']
+                },
+                {
+                    id: 'm2',
+                    name: 'DMIT',
+                    price: '28.88',
+                    currency: 'USDT',
+                    cycle: 365,
+                    dueDate: '2027-09-01',
+                    dueTime: '00:00',
+                    hasDiffRenewal: false,
+                    renewPrice: '',
+                    rate: '',
+                    hw: {},
+                    tags: ['CMIN2']
+                }
+            ],
+            tradeDate: '2026-12-17',
+            tradeTime: '00:00',
+            useExactTime: false,
+            settleCurrency: 'CNY',
+            customRates: {},
+            pricing: { scope: 'bundle', askMode: 'price', askValue: '350', floorInteger: true },
+            fees: { credit: '5', creditCurrency: 'USD', pushFee: '8', pushCurrency: 'USD', pushPayer: 'split', escrowPct: '3', escrowPayer: 'buyer' }
+        }
+    };
+
+    const query = encodeStateToQuery(multiState, { dailyAutoUpdate: true, cardTheme: 'terminal' });
+    assert.equal(query.includes('trade='), false);
+    assert.equal(query.includes('['), false);
+    assert.equal(query.includes(']'), false);
+
+    const decoded = decodeStateFromQuery(query, { date: '2026-12-18', time: '09:00' });
+    assert.equal(decoded.dailyAutoUpdate, true);
+    assert.equal(decoded.cardTheme, 'terminal');
+    assert.equal(decoded.valuation.machines.length, 2);
+    assert.equal(decoded.valuation.machines[0].hw.cpu, '2C');
+    assert.equal(decoded.valuation.machines[0].renewPrice, '49.99');
+    assert.equal(decoded.valuation.fees.pushPayer, 'split');
+    assert.equal(decoded.valuation.pricing.floorInteger, true);
+
+    const post = buildTradePost(calculatePortfolioValuation(decoded.valuation, { CNY: 1, USD: 7, USDT: 7 }), {
+        format: 'bbcode',
+        cardImageUrl: `https://vpsjsq.wlyarlya.space/card.svg?${query}`
+    });
+    assert.match(post, /\[img\]https:\/\/vpsjsq\.wlyarlya\.space\/card\.svg\?/);
 });

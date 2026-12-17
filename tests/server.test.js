@@ -1,0 +1,67 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { createAppServer } from '../server.js';
+
+function createMockRatesStore() {
+    return {
+        getSnapshot: () => ({
+            rates: { CNY: 1, USD: 7.0, USDT: 7.0, EUR: 7.8 },
+            source: 'mock-test',
+            isFallback: false,
+            updatedAt: 1700000000000
+        }),
+        startBackground: () => {},
+        stop: () => {}
+    };
+}
+
+test('server routes handle /healthz, /api/rates, /card.svg security/cache/304/414 and static assets', async () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'vps-jsq-srv-'));
+    fs.writeFileSync(path.join(tmpDir, 'index.html'), '<!doctype html><html><title>VPS 剩余价值计算器</title></html>');
+    const { server } = createAppServer({ distDir: tmpDir, ratesStore: createMockRatesStore() });
+
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const { port } = server.address();
+    const base = `http://127.0.0.1:${port}`;
+
+    try {
+        const health = await fetch(`${base}/healthz`);
+        assert.equal(health.status, 200);
+        assert.equal(await health.text(), 'ok\n');
+
+        const ratesRes = await fetch(`${base}/api/rates`);
+        assert.equal(ratesRes.status, 200);
+        const ratesJson = await ratesRes.json();
+        assert.equal(ratesJson.rates.USDT, 7.0);
+
+        const svgRes = await fetch(`${base}/card.svg?price=36.99&currency=USD&cycle=365&due=2027-08-17`);
+        assert.equal(svgRes.status, 200);
+        assert.match(svgRes.headers.get('content-type') || '', /image\/svg\+xml/);
+        assert.match(svgRes.headers.get('content-security-policy') || '', /sandbox/);
+        assert.equal(svgRes.headers.get('x-content-type-options'), 'nosniff');
+        assert.equal(svgRes.headers.get('cross-origin-resource-policy'), 'cross-origin');
+        const etag = svgRes.headers.get('etag');
+        assert.ok(etag);
+        const svgBody = await svgRes.text();
+        assert.match(svgBody, /^<svg /);
+
+        const svg304 = await fetch(`${base}/card.svg?price=36.99&currency=USD&cycle=365&due=2027-08-17`, {
+            headers: { 'If-None-Match': etag }
+        });
+        assert.equal(svg304.status, 304);
+
+        const longRes = await fetch(`${base}/card.svg?name=${'a'.repeat(2100)}`);
+        assert.equal(longRes.status, 414);
+
+        const indexRes = await fetch(`${base}/`);
+        assert.equal(indexRes.status, 200);
+        assert.equal(indexRes.headers.get('x-content-type-options'), 'nosniff');
+        assert.match(await indexRes.text(), /VPS 剩余价值/);
+    } finally {
+        await new Promise((resolve) => server.close(resolve));
+        fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+});

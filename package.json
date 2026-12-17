@@ -1,13 +1,14 @@
 {
   "name": "vps-jsq",
-  "version": "2.0.0",
-  "description": "简单美观的 VPS 剩余价值计算器，支持多币种实时汇率、自定义汇率、链接分享、交易卡片图片导出与 Docker 3000 端口一键部署。",
-  "main": "src/main.js",
+  "version": "3.0.0",
+  "description": "极简 VPS 剩余价值与拼车分摊计算器，支持多台打包、USDT 实时汇率、动态 SVG 卡片与 Docker 3000 端口部署。",
+  "main": "server.js",
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
-    "preview": "vite preview",
+    "build": "vite build && node scripts/precompress.mjs",
+    "preview": "node server.js",
+    "start": "node server.js",
     "test": "node --test"
   },
   "repository": {
@@ -19,7 +20,8 @@
     "calculator",
     "docker",
     "vite",
-    "tailwindcss"
+    "tailwindcss",
+    "svg"
   ],
   "author": "",
   "license": "MIT",
@@ -29,7 +31,6 @@
   "homepage": "https://github.com/yellowdking/vps-jsq#readme",
   "devDependencies": {
     "autoprefixer": "^10.4.20",
-    "html-to-image": "^1.11.11",
     "postcss": "^8.4.47",
     "tailwindcss": "^3.4.13",
     "vite": "^5.4.8"

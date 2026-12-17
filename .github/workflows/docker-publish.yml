@@ -66,6 +66,8 @@ jobs:
           curl -fsS http://127.0.0.1:3000/healthz | grep -q "^ok$"
           curl -fsSI http://127.0.0.1:3000/ | grep -iq "x-content-type-options: nosniff"
           curl -fsS http://127.0.0.1:3000/ | grep -q "VPS 剩余价值"
+          curl -fsS http://127.0.0.1:3000/api/rates | grep -q "USDT"
+          curl -fsS "http://127.0.0.1:3000/card.svg?price=36.99&currency=USD&cycle=365&due=2027-08-17" | grep -q "<svg"
 
       - name: Check Docker Hub credentials
         if: github.event_name != 'pull_request'
@@ -142,11 +144,10 @@ jobs:
           ```
 
           ### 核心更新
-          - 全面切换至非 root 轻量级 Docker 部署（`nginxinc/nginx-unprivileged:1.27-alpine`），统一监听 `3000` 端口，内置 `/healthz` 健康检查、Gzip 压缩与静态资源强缓存
-          - 支持多架构镜像（`linux/amd64` / `linux/arm64`），提供 `docker-compose.yml` 与 GitHub Actions CI/CD 自动化测试构建
-          - 重构核心计算模块（UTC 精确日期计算、防负数钳位、日均成本与到期状态标识）并新增单元测试
-          - 汇率全币种缓存 + 多源自动容错与离线兜底，保留用户自定义汇率不被刷新覆盖
-          - 支持 URL 参数分享链接、一键重置、交易卡片 PNG 一键下载/复制以及 HTTP 环境兼容剪贴板复制
+          - 极简双主题 UI 升级：新增多台打包估值、首购/续费双价格、按天数/时分切换、硬件配置标签、售价/溢价反推与三方费用精算
+          - 新增独立拼车分摊模块（支持均摊/按份额与零误差凑分）
+          - 新增同构矢量卡片引擎（6 套视觉主题、3x 高清 PNG 导出与论坛每日自动更新 `/card.svg` 动态外链）
+          - 全面支持 `USDT` 等 12 种货币与同源 `/api/rates` 内存缓存，轻量级零运行时依赖 `node:22-alpine` 3000 端口镜像
           EOF
           } > release-notes.md
           gh release create "$TAG" vps-jsq-dist.tar.gz \

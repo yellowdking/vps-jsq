@@ -2,247 +2,529 @@
 <html lang="zh-CN" class="dark">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="简单美观的 VPS 剩余价值计算器，支持多币种实时汇率、自定义汇率、链接分享及交易卡片图片导出。">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="description" content="VPS 剩余价值与拼车分摊计算器">
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐔</text></svg>">
     <title>VPS 剩余价值计算器</title>
 </head>
-<body class="min-h-screen flex flex-col items-center justify-center p-3 md:p-4 text-slate-800 dark:text-zinc-300">
+<body class="min-h-dvh flex flex-col items-center justify-start pt-2.5 pb-20 md:py-8 px-3 md:px-6 text-stone-900 dark:text-zinc-100">
 
-    <main class="w-full max-w-4xl relative">
+    <!-- L1: Top Navigation Header -->
+    <header id="appHeader" class="w-full max-w-5xl z-20 mb-3 md:mb-4 flex items-center justify-between gap-1.5 select-none">
+        <div class="flex items-center gap-2 md:gap-3 shrink-0">
+            <a href="./" class="h-9 flex items-center gap-1.5 shrink-0 focus-visible:outline-none">
+                <span class="text-xl md:text-2xl leading-none">🐔</span>
+                <span class="hidden min-[390px]:inline sm:hidden text-xs font-extrabold tracking-tight text-stone-800 dark:text-zinc-200">VPS</span>
+                <h1 class="hidden sm:inline text-base md:text-lg font-bold tracking-tight text-stone-800 dark:text-zinc-200">VPS 剩余价值</h1>
+            </a>
 
-        <div class="flex items-end justify-between mb-3 md:mb-4 px-1 md:px-2">
-            <div class="flex items-center gap-3">
-                <h1 class="text-xl md:text-3xl font-bold text-slate-600 dark:text-zinc-400 uppercase tracking-normal transition-colors flex items-center leading-none">
-                    <span class="mr-2 text-2xl md:text-3xl leading-none">🐔</span>
-                    <span>VPS 剩余价值</span>
-                </h1>
-            </div>
+            <div class="hidden sm:block h-4 w-px bg-[#DED8CC] dark:bg-zinc-800"></div>
 
-            <div class="flex items-center gap-2.5">
-                <button type="button" id="shareLinkBtn" class="px-2.5 py-1 rounded-full text-[11px] font-medium border border-slate-300 bg-white/80 text-slate-500 hover:text-amber-500 hover:border-amber-400 dark:bg-zinc-800/70 dark:border-zinc-700 dark:text-zinc-400 dark:hover:text-amber-400 transition-colors flex items-center gap-1" title="复制当前参数的分享链接">
-                    <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"></path></svg>
-                    <span class="hidden sm:inline">分享链接</span>
-                </button>
-
-                <button type="button" id="resetBtn" class="px-2.5 py-1 rounded-full text-[11px] font-medium border border-slate-300 bg-white/80 text-slate-500 hover:text-amber-500 hover:border-amber-400 dark:bg-zinc-800/70 dark:border-zinc-700 dark:text-zinc-400 dark:hover:text-amber-400 transition-colors flex items-center gap-1" title="重置所有输入">
-                    <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
-                    <span class="hidden sm:inline">重置</span>
-                </button>
-
-                <button type="button" id="themeToggle" aria-label="切换深色/浅色模式" class="relative inline-flex h-6 w-11 items-center rounded-full bg-slate-300 dark:bg-zinc-700 transition-colors focus:outline-none shadow-inner" title="切换深色/浅色模式">
-                    <span id="themeToggleKnob" class="inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform duration-200 translate-x-1 dark:translate-x-6 flex items-center justify-center">
-                        <svg class="w-3 h-3 text-slate-600 hidden dark:block" fill="currentColor" viewBox="0 0 20 20"><path d="M17.293 13.293A8 8 0 016.707 2.707a8.001 8.001 0 1010.586 10.586z"></path></svg>
-                        <svg class="w-3 h-3 text-amber-500 dark:hidden" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 2a1 1 0 011 1v1a1 1 0 11-2 0V3a1 1 0 011-1zm4 8a4 4 0 11-8 0 4 4 0 018 0zm-.464 4.95l.707.707a1 1 0 001.414-1.414l-.707-.707a1 1 0 00-1.414 1.414zm2.12-10.607a1 1 0 010 1.414l-.706.707a1 1 0 11-1.414-1.414l.707-.707a1 1 0 011.414 0zM17 11a1 1 0 100 2h1a1 1 0 100-2h-1zm-7 4a1 1 0 011 1v1a1 1 0 11-2 0v-1a1 1 0 011-1zM5.05 6.464A1 1 0 106.465 5.05l-.708-.707a1 1 0 00-1.414 1.414l.707.707zm1.414 8.486l-.707.707a1 1 0 01-1.414-1.414l.707-.707a1 1 0 011.414 1.414zM4 11a1 1 0 100-2H3a1 1 0 000 2h1z" clip-rule="evenodd"></path></svg>
-                    </span>
-                </button>
+            <div role="tablist" aria-label="模式"
+                 class="h-9 p-0.5 rounded-lg bg-[#EAE4D8] dark:bg-zinc-800/90 border border-[#DED8CC] dark:border-zinc-700/70 inline-flex items-center shrink-0">
+                <button type="button" role="tab" id="tabValuationBtn" data-tab="valuation" aria-selected="true"
+                        class="relative h-8 min-w-[44px] md:min-w-[54px] px-2.5 rounded-md text-xs font-bold transition-all aria-selected:bg-white aria-selected:text-stone-900 aria-selected:shadow-sm dark:aria-selected:bg-[#141417] dark:aria-selected:text-amber-400 text-stone-600 dark:text-zinc-400 after:content-[''] after:absolute after:-inset-y-1 after:inset-x-0">估值</button>
+                <button type="button" role="tab" id="tabSplitBtn" data-tab="split" aria-selected="false"
+                        class="relative h-8 min-w-[44px] md:min-w-[54px] px-2.5 rounded-md text-xs font-bold transition-all aria-selected:bg-white aria-selected:text-stone-900 aria-selected:shadow-sm dark:aria-selected:bg-[#141417] dark:aria-selected:text-amber-400 text-stone-600 dark:text-zinc-400 after:content-[''] after:absolute after:-inset-y-1 after:inset-x-0">分摊</button>
             </div>
         </div>
 
-        <div id="mainCard" class="relative rounded-xl overflow-hidden flex flex-col md:flex-row transition-all duration-300 shadow-xl dark:shadow-none metal-card-border metal-card-top-line bg-white dark:bg-[#18181b] border border-slate-200 dark:border-zinc-700">
-
-            <section class="w-full md:w-[60%] p-3 md:p-8 border-b md:border-b-0 md:border-r border-slate-200 dark:border-zinc-700/50 bg-slate-50 dark:bg-[#18181b] transition-colors">
-                <form id="calcForm" class="space-y-3 md:space-y-6" onsubmit="return false;">
-
-                    <div class="flex flex-row gap-3 md:gap-6">
-                        <div class="w-[60%] group">
-                            <div class="flex justify-between items-end mb-1 md:mb-2 h-4">
-                                <label for="price" class="text-[10px] md:text-xs text-slate-500 dark:text-zinc-500 uppercase font-bold group-focus-within:text-amber-500 leading-none transition-colors">💰 续费金额</label>
-                                <span id="priceCNYPreview" class="text-[10px] md:text-xs font-mono text-slate-400 dark:text-zinc-500 font-bold leading-none transition-colors whitespace-nowrap">≈ ¥0.00</span>
-                            </div>
-                            <div class="relative">
-                                <span class="symbol-display absolute left-3 md:left-4 top-1/2 -translate-y-1/2 text-slate-400 dark:text-zinc-500 font-mono text-base md:text-lg z-10 pointer-events-none transition-colors">$</span>
-                                <input type="number" id="price" min="0" step="0.01" inputmode="decimal"
-                                    class="w-full h-10 md:h-12 pl-8 md:pl-10 pr-2 md:pr-4 rounded text-base md:text-xl font-mono font-medium tracking-wide transition-all outline-none bg-white border border-slate-300 text-slate-800 focus:border-amber-500 focus:ring-1 focus:ring-amber-500/20 dark:bg-[#0f0f11] dark:border-zinc-700 dark:text-zinc-200 dark:focus:border-zinc-500 dark:focus:ring-0"
-                                    placeholder="0.00">
-                            </div>
-                        </div>
-
-                        <div class="w-[40%] group">
-                            <div class="flex justify-between items-end mb-1 md:mb-2 h-4">
-                                <label for="currency" class="text-[10px] md:text-xs text-slate-500 dark:text-zinc-500 uppercase font-bold group-focus-within:text-amber-500 leading-none transition-colors">📊 币种</label>
-                            </div>
-                            <div class="relative">
-                                <select id="currency"
-                                    class="w-full h-10 md:h-12 pl-2 md:pl-4 pr-8 rounded text-sm md:text-base font-medium cursor-pointer appearance-none transition-all outline-none bg-white border border-slate-300 text-slate-800 focus:border-amber-500 dark:bg-[#0f0f11] dark:border-zinc-700 dark:text-zinc-200 dark:focus:border-zinc-500">
-                                    <option value="CNY">CNY 人民币</option>
-                                    <option value="USD" selected>USD 美元</option>
-                                    <option value="EUR">EUR 欧元</option>
-                                    <option value="GBP">GBP 英镑</option>
-                                    <option value="JPY">JPY 日元</option>
-                                    <option value="KRW">KRW 韩元</option>
-                                    <option value="HKD">HKD 港元</option>
-                                    <option value="TWD">TWD 新台币</option>
-                                    <option value="CAD">CAD 加拿大元</option>
-                                    <option value="SGD">SGD 新加坡元</option>
-                                    <option value="AUD">AUD 澳大利亚元</option>
-                                </select>
-                                <div class="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400 dark:text-zinc-500 text-xs transition-colors">
-                                    <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div>
-                        <label class="text-[10px] md:text-xs text-slate-500 dark:text-zinc-500 uppercase font-bold mb-1 md:mb-2 block transition-colors">📅 付款周期</label>
-                        <div class="grid grid-cols-3 sm:grid-cols-6 gap-1.5 md:gap-3">
-                            <label class="cursor-pointer relative"><input type="radio" name="cycle" value="30" class="cycle-radio sr-only"><div class="py-1.5 md:py-2.5 text-center rounded text-xs md:text-sm transition-all border bg-white border-slate-200 text-slate-500 hover:bg-slate-100 dark:bg-[#0f0f11] dark:border-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-700 dark:hover:border-zinc-500">月付</div></label>
-                            <label class="cursor-pointer relative"><input type="radio" name="cycle" value="90" class="cycle-radio sr-only"><div class="py-1.5 md:py-2.5 text-center rounded text-xs md:text-sm transition-all border bg-white border-slate-200 text-slate-500 hover:bg-slate-100 dark:bg-[#0f0f11] dark:border-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-700 dark:hover:border-zinc-500">季付</div></label>
-                            <label class="cursor-pointer relative"><input type="radio" name="cycle" value="180" class="cycle-radio sr-only"><div class="py-1.5 md:py-2.5 text-center rounded text-xs md:text-sm transition-all border bg-white border-slate-200 text-slate-500 hover:bg-slate-100 dark:bg-[#0f0f11] dark:border-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-700 dark:hover:border-zinc-500">半年</div></label>
-                            <label class="cursor-pointer relative"><input type="radio" name="cycle" value="365" class="cycle-radio sr-only" checked><div class="py-1.5 md:py-2.5 text-center rounded text-xs md:text-sm transition-all border bg-white border-slate-200 text-slate-500 hover:bg-slate-100 dark:bg-[#0f0f11] dark:border-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-700 dark:hover:border-zinc-500">年付</div></label>
-                            <label class="cursor-pointer relative"><input type="radio" name="cycle" value="730" class="cycle-radio sr-only"><div class="py-1.5 md:py-2.5 text-center rounded text-xs md:text-sm transition-all border bg-white border-slate-200 text-slate-500 hover:bg-slate-100 dark:bg-[#0f0f11] dark:border-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-700 dark:hover:border-zinc-500">两年</div></label>
-                            <label class="cursor-pointer relative"><input type="radio" name="cycle" value="1095" class="cycle-radio sr-only"><div class="py-1.5 md:py-2.5 text-center rounded text-xs md:text-sm transition-all border bg-white border-slate-200 text-slate-500 hover:bg-slate-100 dark:bg-[#0f0f11] dark:border-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-700 dark:hover:border-zinc-500">三年</div></label>
-                        </div>
-                    </div>
-
-                    <div class="flex flex-row gap-3 md:gap-6">
-                        <div class="w-1/2 group">
-                            <label for="dueDate" class="text-[10px] md:text-xs text-slate-500 dark:text-zinc-500 uppercase font-bold mb-1 md:mb-2 block group-focus-within:text-amber-500 transition-colors">⌛ 到期日期</label>
-                            <div class="relative date-input-wrapper">
-                                <div class="date-display w-full h-10 md:h-12 pl-2 md:pl-4 pr-10 md:pr-12 rounded text-xs md:text-sm font-mono font-medium transition-all outline-none bg-white border border-slate-300 text-slate-800 group-focus-within:border-amber-500 dark:bg-[#0f0f11] dark:border-zinc-700 dark:text-zinc-300 dark:group-focus-within:border-zinc-500 flex items-center">
-                                    <span id="dueDateDisplay" class="date-display-value">--/--/--</span>
-                                </div>
-                                <span class="date-input-icon absolute right-3 md:right-4 top-1/2 -translate-y-1/2 flex items-center justify-center text-slate-600 dark:text-white/95 pointer-events-none">
-                                    <svg class="h-[15px] w-[15px]" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 2v4m8-4v4M3 10h18M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"></path>
-                                    </svg>
-                                </span>
-                                <input type="date" id="dueDate" class="date-native absolute inset-0 w-full h-full opacity-0 cursor-pointer">
-                            </div>
-                        </div>
-                        <div class="w-1/2 group">
-                            <label for="tradeDate" class="text-[10px] md:text-xs text-slate-500 dark:text-zinc-500 uppercase font-bold mb-1 md:mb-2 block group-focus-within:text-amber-500 transition-colors">🤝 交易日期</label>
-                            <div class="relative date-input-wrapper">
-                                <div class="date-display w-full h-10 md:h-12 pl-2 md:pl-4 pr-10 md:pr-12 rounded text-xs md:text-sm font-mono font-medium transition-all outline-none bg-white border border-slate-300 text-slate-800 group-focus-within:border-amber-500 dark:bg-[#0f0f11] dark:border-zinc-700 dark:text-zinc-300 dark:group-focus-within:border-zinc-500 flex items-center">
-                                    <span id="tradeDateDisplay" class="date-display-value">--/--/--</span>
-                                </div>
-                                <span class="date-input-icon absolute right-3 md:right-4 top-1/2 -translate-y-1/2 flex items-center justify-center text-slate-600 dark:text-white/95 pointer-events-none">
-                                    <svg class="h-[15px] w-[15px]" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 2v4m8-4v4M3 10h18M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"></path>
-                                    </svg>
-                                </span>
-                                <input type="date" id="tradeDate" class="date-native absolute inset-0 w-full h-full opacity-0 cursor-pointer">
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="flex items-center justify-between pt-3 md:pt-5 border-t border-slate-200 dark:border-zinc-800 transition-colors">
-                        <div class="flex items-center gap-2 md:gap-3">
-                            <label for="customRate" class="text-[10px] md:text-xs text-slate-500 dark:text-zinc-500 font-bold uppercase transition-colors">💹 CNY 汇率</label>
-                            <input type="number" id="customRate" min="0" step="0.0001" inputmode="decimal" class="w-20 md:w-24 text-sm md:text-base font-mono font-bold text-center border-b outline-none py-1 transition-colors bg-transparent border-slate-400 text-amber-600 focus:border-amber-500 dark:border-zinc-600 dark:text-amber-500 dark:focus:border-amber-500" placeholder="0.00">
-                        </div>
-
-                        <div class="flex items-center gap-2 md:gap-3 relative">
-                            <button type="button" id="refreshRateBtn" class="text-[10px] md:text-xs text-slate-500 dark:text-zinc-500 hover:text-amber-500 transition-colors flex items-center gap-1.5" title="刷新实时汇率">
-                                <span id="apiRateDisplay" class="hidden sm:inline font-mono">--</span>
-                                <svg id="refreshIcon" class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
-                            </button>
-                            <div class="h-3 w-px bg-slate-300 dark:bg-zinc-700 transition-colors"></div>
-                            <a href="https://www.exchangerate-api.com" target="_blank" rel="noopener noreferrer" class="text-[10px] md:text-xs text-slate-500 dark:text-zinc-600 hover:text-amber-500 transition-colors underline decoration-slate-300 dark:decoration-zinc-800 hover:decoration-amber-500/50">来源</a>
-                        </div>
-                    </div>
-                </form>
-            </section>
-
-            <section id="resultCard" class="w-full md:w-[40%] bg-white dark:bg-[#0f0f11] p-3 md:p-8 flex flex-col relative transition-colors duration-300">
-                <div class="absolute inset-0 bg-[radial-gradient(circle_at_top_right,_var(--tw-gradient-stops))] from-slate-100/50 dark:from-zinc-800/20 via-transparent to-transparent opacity-50 pointer-events-none transition-colors"></div>
-
-                <div class="relative z-10 w-full flex-1 flex flex-col justify-center px-1">
-                    <div class="text-right mb-1">
-                        <div class="flex items-center justify-end gap-2 mb-1">
-                            <span id="expiredBadge" class="hidden px-1.5 py-0.5 text-[10px] font-bold rounded bg-red-500/15 text-red-500 border border-red-500/30">已到期</span>
-                            <h2 class="text-[10px] md:text-xs text-slate-400 dark:text-zinc-500 uppercase tracking-widest font-bold transition-colors">剩余价值 (RMB)</h2>
-                        </div>
-                        <div class="flex items-baseline justify-end gap-1">
-                            <span class="text-2xl md:text-3xl text-slate-500 dark:text-zinc-600 font-light transition-colors">¥</span>
-                            <span id="finalValue" class="text-4xl md:text-6xl lg:text-7xl font-mono font-bold value-glow tracking-tighter leading-none transition-colors whitespace-nowrap">0.00</span>
-                        </div>
-                        <div class="flex items-center justify-end gap-2 mt-1 text-xs md:text-sm text-slate-500 dark:text-zinc-500 font-mono transition-colors whitespace-nowrap">
-                            <span id="dailyCostPreview" class="text-[11px] text-slate-400 dark:text-zinc-600">日均 ¥0.00 / 天</span>
-                            <span class="text-slate-300 dark:text-zinc-700">·</span>
-                            <span id="originalCurrencyValue">≈ 0.00 USD</span>
-                        </div>
-                    </div>
-
-                    <div class="w-full h-px bg-slate-200 dark:bg-zinc-800 my-2 md:my-4 transition-colors"></div>
-
-                    <div class="mb-2">
-                        <div class="flex items-center justify-between mb-1 md:mb-2">
-                            <div class="text-[10px] md:text-xs text-slate-500 dark:text-zinc-500 font-bold uppercase transition-colors">⏳ 剩余天数</div>
-                            <div id="progressText" class="text-[10px] md:text-xs font-mono text-amber-500 font-bold">0.0%</div>
-                        </div>
-
-                        <div class="flex items-center gap-3">
-                            <div class="whitespace-nowrap text-xl md:text-2xl font-mono text-slate-700 dark:text-zinc-200 leading-none transition-colors">
-                                <span id="daysRemaining">0</span> <span class="text-[10px] md:text-xs text-slate-400 dark:text-zinc-600 ml-0.5">DAYS</span>
-                            </div>
-                            <div class="flex-1 progress-container h-2 md:h-1.5 rounded-full overflow-hidden transition-colors bg-slate-200 dark:bg-zinc-800">
-                                <div id="progressBar" class="progress-fill h-full w-0 transition-all duration-700 ease-out rounded-full"></div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <div id="btnContainer" class="relative z-10 mt-2 md:mt-auto pt-2 flex justify-center gap-3">
-                    <button type="button" id="copyBtn" title="复制 Markdown 详情" class="w-full md:w-auto px-5 py-2 rounded border transition-all flex items-center justify-center gap-2 group bg-slate-50 border-slate-300 text-slate-500 hover:bg-white hover:text-amber-500 hover:border-amber-400 dark:bg-zinc-800/50 dark:border-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-amber-500 dark:hover:border-amber-500/50 text-xs">
-                        <svg class="w-3 h-3 group-hover:scale-110 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg>
-                        <span>复制详情</span>
-                    </button>
-                    <button type="button" id="imgBtn" title="生成 PNG 交易卡片图片" class="w-full md:w-auto px-5 py-2 rounded border transition-all flex items-center justify-center gap-2 group bg-slate-50 border-slate-300 text-slate-500 hover:bg-white hover:text-amber-500 hover:border-amber-400 dark:bg-zinc-800/50 dark:border-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-amber-500 dark:hover:border-amber-500/50 text-xs">
-                        <svg class="w-3 h-3 group-hover:scale-110 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
-                        <span>生成图片</span>
-                    </button>
-                </div>
-
-                <div id="toast" role="status" aria-live="polite" class="absolute bottom-16 left-1/2 -translate-x-1/2 bg-amber-500 text-white dark:text-black text-xs font-bold px-3 py-1.5 rounded shadow-lg pointer-events-none z-20 transition-colors whitespace-nowrap">已复制到剪贴板</div>
-            </section>
-        </div>
-
-        <div class="mt-2 text-center">
-            <span class="text-[10px] md:text-sm text-slate-400 dark:text-zinc-600 font-mono transition-colors">v2.0.0 // <a href="https://github.com/yellowdking/vps-jsq" target="_blank" rel="noopener noreferrer" class="hover:text-amber-500 transition-colors">yellowdking/vps-jsq</a> · Credit <a href="https://www.xiaoge.org/" target="_blank" rel="noopener noreferrer" class="hover:text-amber-500 transition-colors">XiaoGe</a></span>
-        </div>
-
-    </main>
-
-    <div id="imageModal" class="fixed inset-0 z-50 hidden flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 transition-all duration-300 opacity-0">
-        <div class="relative w-full max-w-4xl flex flex-col items-center">
-            <button type="button" id="closeModalBtn" aria-label="关闭预览" class="absolute -top-12 right-0 text-white hover:text-amber-500 transition-colors text-2xl p-2">
-                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+        <div class="flex items-center gap-1 md:gap-1.5 shrink-0">
+            <button type="button" id="navRatePill" aria-haspopup="dialog" aria-expanded="false" title="汇率"
+                    class="relative h-9 px-2 md:px-3 rounded-lg border border-[#DED8CC] dark:border-zinc-700 bg-white/90 dark:bg-zinc-800/80 hover:border-amber-500/60 text-[11px] md:text-xs font-mono tabular-nums font-semibold text-stone-800 dark:text-zinc-200 inline-flex items-center gap-1.5 shrink-0 transition-colors after:content-[''] after:absolute after:-inset-y-1 after:-inset-x-0.5">
+                <span id="rateStatusDot" class="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0"></span>
+                <span id="navRateCompact" class="sm:hidden">USD 6.71</span>
+                <span id="navRateFull" class="hidden sm:inline">1 USD ≈ ¥6.7116</span>
+                <svg class="w-3 h-3 text-stone-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
             </button>
 
-            <div id="modalLoading" class="text-white flex flex-col items-center gap-3">
-                <svg class="animate-spin h-8 w-8 text-amber-500" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
-                <span class="text-sm font-mono">Generating Image...</span>
-            </div>
+            <button type="button" id="shareLinkBtn" aria-label="分享" title="分享"
+                    class="relative w-9 lg:w-auto h-9 lg:px-2.5 rounded-lg border border-[#DED8CC] dark:border-zinc-700 bg-white/90 dark:bg-zinc-800/80 text-stone-600 dark:text-zinc-300 hover:text-amber-600 dark:hover:text-amber-400 hover:border-amber-500/60 inline-flex items-center justify-center gap-1.5 text-xs font-medium shrink-0 transition-colors after:content-[''] after:absolute after:-inset-y-1 after:-inset-x-0.5">
+                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/></svg>
+                <span class="hidden lg:inline">分享</span>
+            </button>
 
-            <img id="generatedImage" class="w-full h-auto rounded-xl shadow-2xl hidden" alt="VPS 剩余价值卡片预览">
+            <button type="button" id="resetBtn" aria-label="重置" title="重置"
+                    class="relative w-9 lg:w-auto h-9 lg:px-2.5 rounded-lg border border-[#DED8CC] dark:border-zinc-700 bg-white/90 dark:bg-zinc-800/80 text-stone-600 dark:text-zinc-300 hover:text-amber-600 dark:hover:text-amber-400 hover:border-amber-500/60 inline-flex items-center justify-center gap-1.5 text-xs font-medium shrink-0 transition-colors after:content-[''] after:absolute after:-inset-y-1 after:-inset-x-0.5">
+                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                <span class="hidden lg:inline">重置</span>
+            </button>
 
-            <div id="modalActions" class="mt-5 flex flex-wrap items-center justify-center gap-3 hidden">
-                <button type="button" id="downloadImgBtn" class="px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-black text-xs md:text-sm font-bold transition-colors flex items-center gap-1.5 shadow-lg">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
-                    <span>下载 PNG</span>
+            <button type="button" id="themeToggle" aria-label="切换主题" title="切换主题"
+                    class="relative w-9 h-9 rounded-lg border border-[#DED8CC] dark:border-zinc-700 bg-white/90 dark:bg-zinc-800/80 text-stone-600 dark:text-zinc-300 hover:text-amber-600 dark:hover:text-amber-400 hover:border-amber-500/60 inline-flex items-center justify-center shrink-0 transition-colors after:content-[''] after:absolute after:-inset-y-1 after:-inset-x-0.5">
+                <svg class="w-4 h-4 hidden dark:block text-amber-400" fill="currentColor" viewBox="0 0 20 20"><path d="M17.293 13.293A8 8 0 016.707 2.707a8.001 8.001 0 1010.586 10.586z"/></svg>
+                <svg class="w-4 h-4 dark:hidden text-amber-600" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 2a1 1 0 011 1v1a1 1 0 11-2 0V3a1 1 0 011-1zm4 8a4 4 0 11-8 0 4 4 0 018 0zm-.464 4.95l.707.707a1 1 0 001.414-1.414l-.707-.707a1 1 0 00-1.414 1.414zm2.12-10.607a1 1 0 010 1.414l-.706.707a1 1 0 11-1.414-1.414l.707-.707a1 1 0 011.414 0zM17 11a1 1 0 100 2h1a1 1 0 100-2h-1zm-7 4a1 1 0 011 1v1a1 1 0 11-2 0v-1a1 1 0 011-1zM5.05 6.464A1 1 0 106.465 5.05l-.708-.707a1 1 0 00-1.414 1.414l.707.707zm1.414 8.486l-.707.707a1 1 0 01-1.414-1.414l.707-.707a1 1 0 011.414 1.414zM4 11a1 1 0 100-2H3a1 1 0 000 2h1z" clip-rule="evenodd"/></svg>
+            </button>
+        </div>
+    </header>
+
+    <datalist id="vendorPresetList">
+        <option value="搬瓦工 CN2 GIA"></option>
+        <option value="DMIT"></option>
+        <option value="RackNerd"></option>
+        <option value="斯巴达 Spartan"></option>
+        <option value="绿云 GreenCloud"></option>
+        <option value="Claw"></option>
+        <option value="Misaka"></option>
+        <option value="Sharon"></option>
+        <option value="VMISS"></option>
+        <option value="Netcup"></option>
+        <option value="Hetzner"></option>
+        <option value="OVH"></option>
+    </datalist>
+
+    <main class="w-full max-w-5xl relative">
+
+        <!-- Valuation View -->
+        <div id="valuationView" class="relative grid grid-cols-1 md:grid-cols-12 rounded-xl border border-[#E5E0D5] dark:border-zinc-800 bg-white dark:bg-[#141417] metal-card-border metal-card-top-line">
+            <section class="md:col-span-7 p-3.5 md:p-6 bg-white dark:bg-[#141417] border-b md:border-b-0 md:border-r border-[#E5E0D5] dark:border-zinc-800/80 rounded-t-xl md:rounded-l-xl md:rounded-tr-none flex flex-col gap-4">
+                <div id="machinesContainer" class="flex flex-col gap-3"></div>
+
+                <!-- Add Machine Button in multi-machine mode -->
+                <button type="button" id="addMachineBottomBtn" class="hidden w-full h-10 rounded-lg border border-dashed border-[#DED8CC] dark:border-zinc-700 text-xs font-semibold text-stone-500 dark:text-zinc-400 hover:border-amber-500 hover:text-amber-600 dark:hover:text-amber-400 transition-colors">
+                    + 添加机器
                 </button>
-                <button type="button" id="copyImgBtn" class="px-4 py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-white border border-zinc-600 text-xs md:text-sm font-medium transition-colors flex items-center gap-1.5">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg>
-                    <span>复制图片</span>
-                </button>
-                <p class="text-white/60 text-xs font-mono flex items-center">
-                    <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
-                    也可长按图片保存
-                </p>
+
+                <!-- Resale Pricing & Fees Accordion -->
+                <div class="pt-3 border-t border-[#E5E0D5] dark:border-zinc-800">
+                    <button type="button" id="resaleToggleBtn" aria-expanded="false"
+                            class="w-full h-9 flex items-center justify-between text-xs font-bold text-stone-700 dark:text-zinc-300 hover:text-amber-600 dark:hover:text-amber-400 transition-colors">
+                        <span class="flex items-center gap-1.5">
+                            <span>转卖定价</span>
+                            <svg id="resaleChevron" class="w-3.5 h-3.5 transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                        </span>
+                        <span id="resaleSummaryBadge" class="font-mono text-[11px] font-medium text-[#8C857B] dark:text-zinc-500">+ 售价 / 溢价</span>
+                    </button>
+
+                    <div id="resaleDrawer" class="collapse-grid" data-open="false">
+                        <div class="collapse-inner">
+                            <div class="pt-3 space-y-3">
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <div id="askModeGroup" class="p-0.5 rounded-lg bg-[#F3EFE6] dark:bg-[#0B0B0E] border border-[#DED8CC] dark:border-zinc-800 inline-flex items-center">
+                                        <button type="button" data-ask-mode="price" class="ask-mode-btn h-7 px-2.5 rounded-md text-[11px] font-bold transition-all">一口价</button>
+                                        <button type="button" data-ask-mode="premium_amount" class="ask-mode-btn h-7 px-2.5 rounded-md text-[11px] font-bold transition-all">按溢价额</button>
+                                        <button type="button" data-ask-mode="premium_pct" class="ask-mode-btn h-7 px-2.5 rounded-md text-[11px] font-bold transition-all">按溢价%</button>
+                                        <button type="button" id="perMachineScopeBtn" class="hidden h-7 px-2.5 rounded-md text-[11px] font-bold transition-all">逐台</button>
+                                    </div>
+
+                                    <div class="flex items-center gap-1.5">
+                                        <button type="button" id="floorIntBtn" aria-pressed="false"
+                                                class="h-7 px-2.5 rounded-md border border-[#DED8CC] dark:border-zinc-700 text-[11px] font-semibold text-stone-600 dark:text-zinc-400 hover:border-amber-500 transition-colors">
+                                            凑整
+                                        </button>
+                                        <button type="button" id="feesToggleBtn" aria-expanded="false"
+                                                class="h-7 px-2.5 rounded-md border border-dashed border-[#DED8CC] dark:border-zinc-700 text-[11px] font-semibold text-stone-600 dark:text-zinc-400 hover:border-amber-500 transition-colors">
+                                            + 费用
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div class="grid grid-cols-12 gap-2.5">
+                                    <div id="askInputCol" class="col-span-7 relative">
+                                        <span id="askInputPrefix" class="absolute left-3 top-1/2 -translate-y-1/2 text-sm font-mono text-[#8C857B] dark:text-zinc-500 pointer-events-none">¥</span>
+                                        <input type="number" id="askValueInput" step="0.01" inputmode="decimal" placeholder="期望售价"
+                                               class="w-full h-10 pl-8 pr-8 rounded-lg border border-[#DED8CC] dark:border-zinc-800 bg-white dark:bg-[#0B0B0E] text-sm font-mono font-semibold text-stone-900 dark:text-zinc-100 focus:border-amber-500 outline-none transition-colors">
+                                        <span id="askInputSuffix" class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-xs font-mono text-[#8C857B] dark:text-zinc-500 pointer-events-none">%</span>
+                                    </div>
+
+                                    <div class="col-span-5">
+                                        <button type="button" id="settleCurrencyBtn" role="combobox" aria-expanded="false"
+                                                class="w-full h-10 px-3 rounded-lg border border-[#DED8CC] dark:border-zinc-800 bg-white dark:bg-[#0B0B0E] text-xs font-semibold text-stone-800 dark:text-zinc-200 flex items-center justify-between hover:border-amber-500/60 transition-colors">
+                                            <span id="settleCurrencyText" class="truncate font-mono">结算 CNY</span>
+                                            <svg class="w-3.5 h-3.5 text-stone-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div id="perMachineTip" class="hidden text-[11px] font-mono text-[#8C857B] dark:text-zinc-500">
+                                    请在上方每台机器卡片内填写单台售价
+                                </div>
+
+                                <!-- Optional Fees Sub-drawer -->
+                                <div id="feesDrawer" class="collapse-grid" data-open="false">
+                                    <div class="collapse-inner">
+                                        <div class="p-3 rounded-lg border border-[#E5E0D5] dark:border-zinc-800 bg-[#FAF9F5] dark:bg-[#1A1A1F] space-y-2.5">
+                                            <div class="grid grid-cols-12 gap-2 items-center">
+                                                <label for="creditInput" class="col-span-4 text-xs font-semibold text-stone-600 dark:text-zinc-400">附带余额</label>
+                                                <div class="col-span-5">
+                                                    <input type="number" id="creditInput" min="0" step="0.01" inputmode="decimal" placeholder="0.00"
+                                                           class="w-full h-9 px-2.5 rounded-md border border-[#DED8CC] dark:border-zinc-700 bg-white dark:bg-[#0B0B0E] text-xs font-mono text-stone-900 dark:text-zinc-100 focus:border-amber-500 outline-none">
+                                                </div>
+                                                <div class="col-span-3">
+                                                    <button type="button" id="creditCurrencyBtn" class="w-full h-9 px-2 rounded-md border border-[#DED8CC] dark:border-zinc-700 bg-white dark:bg-[#0B0B0E] text-xs font-mono font-semibold text-stone-700 dark:text-zinc-300 flex items-center justify-between">
+                                                        <span id="creditCurrencyText">USD</span>
+                                                        <svg class="w-3 h-3 text-stone-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                                                    </button>
+                                                </div>
+                                            </div>
+
+                                            <div class="grid grid-cols-12 gap-2 items-center">
+                                                <label for="pushFeeInput" class="col-span-4 text-xs font-semibold text-stone-600 dark:text-zinc-400">Push 费</label>
+                                                <div class="col-span-3">
+                                                    <input type="number" id="pushFeeInput" min="0" step="0.01" inputmode="decimal" placeholder="0.00"
+                                                           class="w-full h-9 px-2 rounded-md border border-[#DED8CC] dark:border-zinc-700 bg-white dark:bg-[#0B0B0E] text-xs font-mono text-stone-900 dark:text-zinc-100 focus:border-amber-500 outline-none">
+                                                </div>
+                                                <div class="col-span-2">
+                                                    <button type="button" id="pushCurrencyBtn" class="w-full h-9 px-1.5 rounded-md border border-[#DED8CC] dark:border-zinc-700 bg-white dark:bg-[#0B0B0E] text-[11px] font-mono font-semibold text-stone-700 dark:text-zinc-300 text-center">USD</button>
+                                                </div>
+                                                <div class="col-span-3">
+                                                    <button type="button" id="pushPayerBtn" class="w-full h-9 px-2 rounded-md border border-[#DED8CC] dark:border-zinc-700 bg-white dark:bg-[#0B0B0E] text-[11px] font-semibold text-amber-700 dark:text-amber-400 text-center">买家付</button>
+                                                </div>
+                                            </div>
+
+                                            <div class="grid grid-cols-12 gap-2 items-center">
+                                                <label for="escrowPctInput" class="col-span-4 text-xs font-semibold text-stone-600 dark:text-zinc-400">中介费 %</label>
+                                                <div class="col-span-5 relative">
+                                                    <input type="number" id="escrowPctInput" min="0" max="100" step="0.1" inputmode="decimal" placeholder="0"
+                                                           class="w-full h-9 pl-2.5 pr-6 rounded-md border border-[#DED8CC] dark:border-zinc-700 bg-white dark:bg-[#0B0B0E] text-xs font-mono text-stone-900 dark:text-zinc-100 focus:border-amber-500 outline-none">
+                                                    <span class="absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] font-mono text-stone-400">%</span>
+                                                </div>
+                                                <div class="col-span-3">
+                                                    <button type="button" id="escrowPayerBtn" class="w-full h-9 px-2 rounded-md border border-[#DED8CC] dark:border-zinc-700 bg-white dark:bg-[#0B0B0E] text-[11px] font-semibold text-amber-700 dark:text-amber-400 text-center">买家付</button>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Right Column: Sticky Receipt -->
+            <section id="resultCard" class="md:col-span-5 p-4 md:p-6 bg-[#FFFDF9] dark:bg-[#0E0E11] rounded-b-xl md:rounded-r-xl md:rounded-bl-none relative">
+                <div class="md:sticky md:top-6 flex flex-col gap-4">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-bold tracking-wide text-stone-600 dark:text-zinc-400">实时估值</span>
+                        <span class="inline-flex items-center gap-1.5 text-xs font-mono tabular-nums text-[#8C857B] dark:text-zinc-500">
+                            <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+                            <span id="receiptTradeDate">----</span>
+                        </span>
+                    </div>
+
+                    <!-- Hero Value + Progress Ring -->
+                    <div class="flex items-center justify-between gap-3">
+                        <div class="min-w-0">
+                            <div class="flex items-center gap-2 mb-1">
+                                <span id="expiredBadge" class="hidden px-1.5 py-0.5 rounded text-[10px] font-bold bg-red-500/10 text-red-700 dark:bg-rose-500/15 dark:text-rose-400">已到期</span>
+                            </div>
+                            <div class="font-mono tabular-nums tracking-tight leading-none flex items-baseline whitespace-nowrap">
+                                <span id="valSymbol" class="text-xl md:text-2xl font-semibold mr-0.5 text-amber-700/80 dark:text-amber-400/80">¥</span>
+                                <span id="valInt" class="text-4xl md:text-[44px] font-extrabold text-amber-700 dark:text-amber-400">0</span>
+                                <span id="valDec" class="text-xl md:text-2xl font-bold text-amber-700/70 dark:text-amber-400/70">.00</span>
+                            </div>
+                            <div id="valSubLine" class="mt-2 text-xs font-mono tabular-nums text-[#8C857B] dark:text-zinc-400 truncate">
+                                占总价 0.0% · 日均 ¥0.00
+                            </div>
+                        </div>
+
+                        <div id="ringBox" class="w-16 h-16 shrink-0">
+                            <svg width="64" height="64" viewBox="0 0 64 64" aria-hidden="true">
+                                <circle cx="32" cy="32" r="26" fill="none" stroke="currentColor" stroke-width="5" class="text-[#EAE4D8] dark:text-[#232329]"/>
+                                <circle id="ringArc" cx="32" cy="32" r="26" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"
+                                        stroke-dasharray="163.363 163.363" stroke-dashoffset="163.363" transform="rotate(-90 32 32)"
+                                        class="text-emerald-600 dark:text-emerald-500 transition-all duration-500"/>
+                                <text id="ringPctText" x="32" y="31" text-anchor="middle" class="fill-stone-900 dark:fill-zinc-100 font-mono text-[11px] font-bold">0.0%</text>
+                                <text id="ringSubText" x="32" y="43" text-anchor="middle" class="fill-[#8C857B] dark:fill-zinc-500 text-[9px]">剩余</text>
+                            </svg>
+                        </div>
+                    </div>
+
+                    <!-- Aligned Dual-Color Progress Bar -->
+                    <div id="singleProgressBlock">
+                        <div class="h-2 rounded-full overflow-hidden flex gap-[2px] bg-[#E6E0D4] dark:bg-[#232329]">
+                            <div id="progressBar" class="h-full bg-emerald-600 dark:bg-emerald-500 transition-all duration-500 rounded-l-full" style="width:0%"></div>
+                        </div>
+                        <div class="flex items-center justify-between mt-1.5 text-[11px] font-mono tabular-nums">
+                            <span id="daysLeftLabel" class="text-emerald-700 dark:text-emerald-400 font-semibold">剩余 0 天</span>
+                            <span id="daysUsedLabel" class="text-[#8C857B] dark:text-zinc-500">已用 0 / 365 天</span>
+                        </div>
+                    </div>
+
+                    <div class="border-t border-dashed border-[#DDD6C8] dark:border-[#27272E]"></div>
+
+                    <!-- Detail Breakdown -->
+                    <div id="receiptBreakdown" class="space-y-2 text-xs"></div>
+
+                    <!-- Resale Settlement & Tilted Stamp -->
+                    <div id="resaleReceiptBlock" class="hidden relative pt-3 border-t border-dashed border-[#DDD6C8] dark:border-[#27272E] space-y-2 text-xs">
+                        <div id="stampOverlay" class="absolute left-[38%] top-1/2 -translate-x-1/2 -translate-y-1/2 -rotate-12 opacity-85 mix-blend-multiply dark:mix-blend-screen pointer-events-none select-none"></div>
+                        <div id="resaleRows" class="relative z-10 space-y-2"></div>
+                    </div>
+
+                    <!-- Primary Actions -->
+                    <div class="pt-2 flex items-center gap-2.5">
+                        <button type="button" id="copyPostBtn"
+                                class="flex-1 h-10 px-3 rounded-lg border border-[#DED8CC] dark:border-zinc-700 bg-white dark:bg-zinc-800/70 text-stone-700 dark:text-zinc-200 hover:border-amber-500 hover:text-amber-600 dark:hover:text-amber-400 text-xs font-bold transition-colors flex items-center justify-center gap-1.5">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+                            <span>复制帖子</span>
+                        </button>
+                        <button type="button" id="openCardModalBtn"
+                                class="flex-1 h-10 px-3 rounded-lg bg-amber-600 hover:bg-amber-700 dark:bg-amber-500 dark:hover:bg-amber-400 text-white dark:text-zinc-950 text-xs font-bold transition-colors flex items-center justify-center gap-1.5 shadow-sm">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                            <span>生成卡片</span>
+                        </button>
+                    </div>
+                </div>
+            </section>
+        </div>
+
+        <!-- Split View (Isolated State) -->
+        <div id="splitView" class="hidden relative grid grid-cols-1 md:grid-cols-12 rounded-xl border border-[#E5E0D5] dark:border-zinc-800 bg-white dark:bg-[#141417] metal-card-border metal-card-top-line">
+            <section class="md:col-span-7 p-3.5 md:p-6 bg-white dark:bg-[#141417] border-b md:border-b-0 md:border-r border-[#E5E0D5] dark:border-zinc-800/80 rounded-t-xl md:rounded-l-xl md:rounded-tr-none space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="p-0.5 rounded-lg bg-[#F3EFE6] dark:bg-[#0B0B0E] border border-[#DED8CC] dark:border-zinc-800 inline-flex">
+                        <button type="button" id="splitBenchRenewBtn" class="h-8 px-3 rounded-md text-xs font-bold transition-all">分摊续费</button>
+                        <button type="button" id="splitBenchRemBtn" class="h-8 px-3 rounded-md text-xs font-bold transition-all">分摊剩余价值</button>
+                    </div>
+                    <button type="button" id="splitSettleBtn" class="h-8 px-2.5 rounded-lg border border-[#DED8CC] dark:border-zinc-700 bg-white dark:bg-[#0B0B0E] text-xs font-mono font-semibold text-stone-700 dark:text-zinc-300 flex items-center gap-1">
+                        <span id="splitSettleText">结算 CNY</span>
+                        <svg class="w-3 h-3 text-stone-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                    </button>
+                </div>
+
+                <div class="flex gap-3">
+                    <div class="w-[62%]">
+                        <div class="flex justify-between items-center mb-1.5 h-4">
+                            <label for="splitPriceInput" class="text-xs font-bold text-stone-600 dark:text-zinc-400">总费用</label>
+                            <span id="splitPricePreview" class="text-[11px] font-mono tabular-nums text-[#8C857B] dark:text-zinc-500">≈ ¥0.00</span>
+                        </div>
+                        <div class="relative">
+                            <span id="splitCurrencySymbol" class="absolute left-3 top-1/2 -translate-y-1/2 text-base font-mono text-[#8C857B] dark:text-zinc-500 pointer-events-none">$</span>
+                            <input type="number" id="splitPriceInput" min="0" step="0.01" inputmode="decimal" placeholder="0.00"
+                                   class="w-full h-10 md:h-11 pl-9 pr-3 rounded-lg border border-[#DED8CC] dark:border-zinc-800 bg-white dark:bg-[#0B0B0E] text-base md:text-lg font-mono font-semibold text-stone-900 dark:text-zinc-100 focus:border-amber-500 outline-none">
+                        </div>
+                    </div>
+                    <div class="w-[38%]">
+                        <div class="mb-1.5 h-4 flex items-center">
+                            <span class="text-xs font-bold text-stone-600 dark:text-zinc-400">币种</span>
+                        </div>
+                        <button type="button" id="splitCurrencyBtn" role="combobox"
+                                class="w-full h-10 md:h-11 px-3 rounded-lg border border-[#DED8CC] dark:border-zinc-800 bg-white dark:bg-[#0B0B0E] text-sm font-mono font-semibold text-stone-900 dark:text-zinc-100 flex items-center justify-between hover:border-amber-500/60">
+                            <span id="splitCurrencyText" class="truncate">USD</span>
+                            <svg class="w-3.5 h-3.5 text-stone-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                        </button>
+                    </div>
+                </div>
+
+                <div>
+                    <div class="flex items-center justify-between mb-1.5">
+                        <span class="text-xs font-bold text-stone-600 dark:text-zinc-400">付款周期</span>
+                        <button type="button" id="splitCustomCycleToggle" class="text-[11px] font-medium text-[#8C857B] dark:text-zinc-500 hover:text-amber-500">自定义天数</button>
+                    </div>
+                    <div id="splitCycleGrid" class="grid grid-cols-3 sm:grid-cols-6 gap-1.5 md:gap-2"></div>
+                    <div id="splitCustomCycleRow" class="hidden mt-2 flex items-center gap-2">
+                        <input type="number" id="splitCustomCycleInput" min="1" max="3650" placeholder="天数"
+                               class="w-28 h-9 px-2.5 rounded-lg border border-[#DED8CC] dark:border-zinc-800 bg-white dark:bg-[#0B0B0E] text-xs font-mono text-stone-900 dark:text-zinc-100 focus:border-amber-500 outline-none">
+                        <span class="text-xs text-stone-500">天</span>
+                    </div>
+                </div>
+
+                <div id="splitDatesRow" class="hidden grid grid-cols-2 gap-3">
+                    <div>
+                        <label for="splitDueDate" class="text-xs font-bold text-stone-600 dark:text-zinc-400 mb-1.5 block">到期日期</label>
+                        <div class="relative date-input-wrapper">
+                            <div class="date-display w-full h-10 px-3 pr-9 rounded-lg border border-[#DED8CC] dark:border-zinc-800 bg-white dark:bg-[#0B0B0E] text-xs font-mono font-medium flex items-center">
+                                <span id="splitDueDisplay" class="date-display-value">--/--/--</span>
+                            </div>
+                            <span class="date-input-icon absolute right-3 top-1/2 -translate-y-1/2 text-stone-500 dark:text-zinc-400 pointer-events-none">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 2v4m8-4v4M3 10h18M5 5h14a2 2 0 012 2v12a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2z"/></svg>
+                            </span>
+                            <input type="date" id="splitDueDate" class="date-native absolute inset-0 w-full h-full opacity-0 cursor-pointer">
+                        </div>
+                    </div>
+                    <div>
+                        <label for="splitTradeDate" class="text-xs font-bold text-stone-600 dark:text-zinc-400 mb-1.5 block">结算日期</label>
+                        <div class="relative date-input-wrapper">
+                            <div class="date-display w-full h-10 px-3 pr-9 rounded-lg border border-[#DED8CC] dark:border-zinc-800 bg-white dark:bg-[#0B0B0E] text-xs font-mono font-medium flex items-center">
+                                <span id="splitTradeDisplay" class="date-display-value">--/--/--</span>
+                            </div>
+                            <span class="date-input-icon absolute right-3 top-1/2 -translate-y-1/2 text-stone-500 dark:text-zinc-400 pointer-events-none">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 2v4m8-4v4M3 10h18M5 5h14a2 2 0 012 2v12a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2z"/></svg>
+                            </span>
+                            <input type="date" id="splitTradeDate" class="date-native absolute inset-0 w-full h-full opacity-0 cursor-pointer">
+                        </div>
+                    </div>
+                </div>
+
+                <div>
+                    <div class="grid grid-cols-2 p-0.5 rounded-lg bg-[#F3EFE6] dark:bg-[#0B0B0E] border border-[#DED8CC] dark:border-zinc-800 mb-3">
+                        <button type="button" id="splitEqualModeBtn" class="h-8 rounded-md text-xs font-bold transition-all">按人头均摊</button>
+                        <button type="button" id="splitWeightedModeBtn" class="h-8 rounded-md text-xs font-bold transition-all">按份额 / 流量</button>
+                    </div>
+
+                    <div id="splitEqualBox" class="space-y-2.5">
+                        <div class="flex items-center justify-between gap-3">
+                            <span class="text-xs font-bold text-stone-600 dark:text-zinc-400">总人数</span>
+                            <div class="flex items-center gap-2">
+                                <button type="button" id="splitMinusBtn" class="w-9 h-9 rounded-lg border border-[#DED8CC] dark:border-zinc-700 bg-white dark:bg-[#0B0B0E] font-bold text-sm hover:border-amber-500">-</button>
+                                <input type="number" id="splitCountInput" min="1" max="50" value="4" class="w-16 h-9 text-center rounded-lg border border-[#DED8CC] dark:border-zinc-700 bg-white dark:bg-[#0B0B0E] text-sm font-mono font-bold outline-none">
+                                <button type="button" id="splitPlusBtn" class="w-9 h-9 rounded-lg border border-[#DED8CC] dark:border-zinc-700 bg-white dark:bg-[#0B0B0E] font-bold text-sm hover:border-amber-500">+</button>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <button type="button" data-split-preset="2" class="split-preset-chip h-7 px-2.5 rounded-md border border-[#DED8CC] dark:border-zinc-700 text-[11px] font-semibold text-stone-600 dark:text-zinc-400 hover:border-amber-500">2人车</button>
+                            <button type="button" data-split-preset="4" class="split-preset-chip h-7 px-2.5 rounded-md border border-[#DED8CC] dark:border-zinc-700 text-[11px] font-semibold text-stone-600 dark:text-zinc-400 hover:border-amber-500">4人车</button>
+                            <button type="button" data-split-preset="6" class="split-preset-chip h-7 px-2.5 rounded-md border border-[#DED8CC] dark:border-zinc-700 text-[11px] font-semibold text-stone-600 dark:text-zinc-400 hover:border-amber-500">6人车</button>
+                        </div>
+                    </div>
+
+                    <div id="splitWeightedBox" class="hidden space-y-2">
+                        <div id="splitMembersList" class="space-y-2"></div>
+                        <button type="button" id="addSplitMemberBtn" class="w-full h-9 rounded-lg border border-dashed border-[#DED8CC] dark:border-zinc-700 text-xs font-semibold text-stone-600 dark:text-zinc-400 hover:border-amber-500 hover:text-amber-500">+ 添加成员</button>
+                    </div>
+                </div>
+            </section>
+
+            <section id="splitResultCard" class="md:col-span-5 p-4 md:p-6 bg-[#FFFDF9] dark:bg-[#0E0E11] rounded-b-xl md:rounded-r-xl md:rounded-bl-none">
+                <div class="md:sticky md:top-6 flex flex-col gap-4">
+                    <div class="flex items-center justify-between">
+                        <span id="splitResultTitle" class="text-xs font-bold text-stone-600 dark:text-zinc-400">人均应付</span>
+                        <span id="splitResultCount" class="text-xs font-mono text-[#8C857B] dark:text-zinc-500">4 人</span>
+                    </div>
+
+                    <div class="font-mono tabular-nums tracking-tight leading-none flex items-baseline whitespace-nowrap">
+                        <span id="splitValSymbol" class="text-xl md:text-2xl font-semibold mr-0.5 text-amber-700/80 dark:text-amber-400/80">¥</span>
+                        <span id="splitValInt" class="text-4xl md:text-[44px] font-extrabold text-amber-700 dark:text-amber-400">0</span>
+                        <span id="splitValDec" class="text-xl md:text-2xl font-bold text-amber-700/70 dark:text-amber-400/70">.00</span>
+                    </div>
+
+                    <div id="splitResultSub" class="text-xs font-mono text-[#8C857B] dark:text-zinc-400">总额 ¥0.00</div>
+                    <div class="border-t border-dashed border-[#DDD6C8] dark:border-[#27272E]"></div>
+                    <div id="splitMemberRows" class="space-y-2 text-xs"></div>
+
+                    <div class="pt-2 flex items-center gap-2.5">
+                        <button type="button" id="copyPoolBtn"
+                                class="flex-1 h-10 px-3 rounded-lg border border-[#DED8CC] dark:border-zinc-700 bg-white dark:bg-zinc-800/70 text-stone-700 dark:text-zinc-200 hover:border-amber-500 hover:text-amber-600 dark:hover:text-amber-400 text-xs font-bold transition-colors flex items-center justify-center gap-1.5">
+                            <span>复制账单</span>
+                        </button>
+                        <button type="button" id="openPoolCardBtn"
+                                class="flex-1 h-10 px-3 rounded-lg bg-amber-600 hover:bg-amber-700 dark:bg-amber-500 dark:hover:bg-amber-400 text-white dark:text-zinc-950 text-xs font-bold transition-colors flex items-center justify-center gap-1.5 shadow-sm">
+                            <span>生成卡片</span>
+                        </button>
+                    </div>
+                </div>
+            </section>
+        </div>
+
+        <footer class="mt-3 text-center">
+            <span class="text-[11px] text-[#8C857B] dark:text-zinc-600 font-mono">v3.0.0 // <a href="https://github.com/yellowdking/vps-jsq" target="_blank" rel="noopener noreferrer" class="hover:text-amber-500 transition-colors">yellowdking/vps-jsq</a></span>
+        </footer>
+    </main>
+
+    <!-- L2: Mobile Sticky Bottom Valuation Bar -->
+    <div id="stickyValuationBar" class="md:hidden fixed inset-x-0 bottom-0 z-30 bg-white/95 dark:bg-[#121215]/95 backdrop-blur-md border-t border-[#E5E0D5] dark:border-zinc-800 pb-[env(safe-area-inset-bottom)]">
+        <div class="h-14 px-3 flex items-center justify-between gap-2">
+            <button type="button" id="stickyJumpBtn" class="min-w-0 text-left flex flex-col justify-center">
+                <div class="flex items-baseline gap-1.5 font-mono tabular-nums">
+                    <span id="stickyAmount" class="text-base font-extrabold text-amber-700 dark:text-amber-400">¥0.00</span>
+                    <span id="stickyDelta" class="hidden text-[11px] font-bold"></span>
+                </div>
+                <span id="stickyMeta" class="text-[10px] font-mono text-[#8C857B] dark:text-zinc-400 truncate">0 天 ▾</span>
+            </button>
+            <div class="flex items-center gap-1.5 shrink-0">
+                <button type="button" id="stickyCopyBtn" class="h-9 px-3 rounded-lg border border-[#DED8CC] dark:border-zinc-700 bg-white dark:bg-zinc-800 text-xs font-bold text-stone-700 dark:text-zinc-200">复制帖子</button>
+                <button type="button" id="stickyCardBtn" class="h-9 px-3 rounded-lg bg-amber-600 dark:bg-amber-500 text-white dark:text-zinc-950 text-xs font-bold">生成卡片</button>
             </div>
         </div>
     </div>
 
-    <div id="rateLimitTip" class="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 bg-amber-500/85 backdrop-blur-sm text-white px-8 py-5 rounded-xl shadow-[0_0_30px_rgba(245,158,11,0.4)] text-base font-bold tracking-wider z-50 text-center min-w-[240px] border border-white/20">
-        <button type="button" id="closeRateLimitBtn" class="absolute top-2 right-3 text-white/70 hover:text-white transition-colors text-sm" title="关闭">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
-        </button>
-        <div class="flex items-center justify-center text-lg font-bold">
-            <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
-            请勿频繁刷新
+    <!-- L3: Searchable Currency & Custom Rate Popover / ActionSheet -->
+    <div id="currencyPopoverRoot" class="fixed inset-0 z-40 hidden">
+        <div id="currencyBackdrop" class="fixed inset-0 bg-black/40 sm:bg-transparent"></div>
+        <div id="currencyPanel" role="dialog" aria-label="币种与汇率"
+             class="fixed inset-x-0 bottom-0 sm:inset-auto sm:w-72 max-h-[75dvh] sm:max-h-96 rounded-t-2xl sm:rounded-xl border border-[#E5E0D5] dark:border-zinc-700 bg-white dark:bg-[#141417] shadow-2xl flex flex-col overflow-hidden pb-[env(safe-area-inset-bottom)] sm:pb-0">
+            <div class="p-3 border-b border-[#E5E0D5] dark:border-zinc-800 space-y-2.5 shrink-0">
+                <div class="flex items-center justify-between gap-2">
+                    <span id="currencyPopoverTitle" class="text-xs font-bold text-stone-700 dark:text-zinc-300">选择币种</span>
+                    <button type="button" id="refreshRatesBtn" class="h-7 px-2 rounded-md border border-[#DED8CC] dark:border-zinc-700 text-[11px] font-mono text-stone-600 dark:text-zinc-300 hover:border-amber-500 inline-flex items-center gap-1">
+                        <svg id="refreshRateIcon" class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                        <span>刷新</span>
+                    </button>
+                </div>
+                <input type="text" id="currencySearchInput" placeholder="搜索币种 / 代码"
+                       class="w-full h-9 px-3 rounded-lg border border-[#DED8CC] dark:border-zinc-700 bg-[#FAF9F5] dark:bg-[#0B0B0E] text-xs text-stone-900 dark:text-zinc-100 focus:border-amber-500 outline-none">
+                <div id="customRateRow" class="flex items-center justify-between gap-2 pt-0.5">
+                    <span id="customRateLabel" class="text-[11px] font-mono text-stone-600 dark:text-zinc-400">1 USD = ¥</span>
+                    <div class="flex items-center gap-1.5">
+                        <input type="number" id="popoverCustomRateInput" min="0" step="0.0001" inputmode="decimal" placeholder="实时"
+                               class="w-24 h-8 px-2 rounded-md border border-[#DED8CC] dark:border-zinc-700 bg-white dark:bg-[#0B0B0E] text-xs font-mono font-bold text-amber-700 dark:text-amber-400 text-right focus:border-amber-500 outline-none">
+                        <button type="button" id="restoreLiveRateBtn" class="h-8 px-2 rounded-md bg-[#F3EFE6] dark:bg-zinc-800 text-[11px] font-semibold text-stone-700 dark:text-zinc-300 hover:text-amber-500">实时</button>
+                    </div>
+                </div>
+            </div>
+            <div id="currencyListBox" class="flex-1 overflow-y-auto p-1.5 space-y-0.5"></div>
         </div>
+    </div>
+
+    <!-- L4: Unified Card & Trade Post Export Modal (Zero Overlap Flow Layout) -->
+    <div id="exportModal" class="fixed inset-0 z-50 hidden flex items-center justify-center bg-black/75 backdrop-blur-sm p-2 sm:p-4">
+        <div class="w-full max-w-4xl max-h-[90dvh] sm:max-h-[85dvh] rounded-2xl border border-[#E5E0D5] dark:border-zinc-800 bg-white dark:bg-[#141417] shadow-2xl flex flex-col overflow-hidden">
+            <!-- Modal Header -->
+            <div class="shrink-0 h-12 px-4 border-b border-[#E5E0D5] dark:border-zinc-800 flex items-center justify-between gap-2">
+                <span class="text-sm font-bold text-stone-800 dark:text-zinc-100">导出卡片与帖子</span>
+                <div class="sm:hidden p-0.5 rounded-lg bg-[#EAE4D8] dark:bg-zinc-800 inline-flex items-center">
+                    <button type="button" id="modalTabCardBtn" class="h-7 px-2.5 rounded-md text-xs font-bold">卡片</button>
+                    <button type="button" id="modalTabPostBtn" class="h-7 px-2.5 rounded-md text-xs font-bold">帖子</button>
+                </div>
+                <button type="button" id="closeModalBtn" aria-label="关闭" class="w-9 h-9 rounded-lg hover:bg-stone-100 dark:hover:bg-zinc-800 text-stone-500 dark:text-zinc-400 flex items-center justify-center">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+
+            <!-- Modal Body (Pure Flow, Scroll-Safe) -->
+            <div class="flex-1 min-h-0 overflow-y-auto overscroll-contain sm:overflow-hidden sm:flex sm:flex-row">
+                <div id="modalPreviewPane" class="sm:w-[52%] sm:h-full sm:overflow-y-auto p-4 bg-[#F3EFE6]/70 dark:bg-[#0A0A0D] flex items-center justify-center">
+                    <div id="svgPreviewHost" class="w-full max-w-[440px] flex justify-center [&>svg]:w-full [&>svg]:h-auto [&>svg]:rounded-xl [&>svg]:shadow-lg"></div>
+                </div>
+
+                <div id="modalControlsPane" class="sm:w-[48%] sm:h-full sm:overflow-y-auto p-4 space-y-4 border-t sm:border-t-0 sm:border-l border-[#E5E0D5] dark:border-zinc-800">
+                    <div>
+                        <div class="text-xs font-bold text-stone-600 dark:text-zinc-400 mb-2">卡片风格</div>
+                        <div id="cardThemeGrid" class="grid grid-cols-3 gap-2"></div>
+                    </div>
+
+                    <div id="cardOptionsGroup" class="space-y-2">
+                        <div class="text-xs font-bold text-stone-600 dark:text-zinc-400">显示项</div>
+                        <div class="flex flex-wrap gap-1.5">
+                            <button type="button" data-opt="dailyAutoUpdate" class="opt-chip h-8 px-2.5 rounded-md border text-xs font-semibold transition-colors">每日更新</button>
+                            <button type="button" data-opt="showOriginalPrice" class="opt-chip h-8 px-2.5 rounded-md border text-xs font-semibold transition-colors">原价</button>
+                            <button type="button" data-opt="showSpecs" class="opt-chip h-8 px-2.5 rounded-md border text-xs font-semibold transition-colors">配置</button>
+                            <button type="button" data-opt="showDetails" class="opt-chip h-8 px-2.5 rounded-md border text-xs font-semibold transition-colors">明细</button>
+                            <button type="button" data-opt="showRates" class="opt-chip h-8 px-2.5 rounded-md border text-xs font-semibold transition-colors">汇率</button>
+                            <button type="button" data-opt="includeCard" class="opt-chip h-8 px-2.5 rounded-md border text-xs font-semibold transition-colors">附带卡片图</button>
+                        </div>
+                    </div>
+
+                    <div id="postFormatSection" class="space-y-2">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-bold text-stone-600 dark:text-zinc-400">交易帖</span>
+                            <div class="p-0.5 rounded-lg bg-[#F3EFE6] dark:bg-[#0B0B0E] border border-[#DED8CC] dark:border-zinc-800 inline-flex">
+                                <button type="button" data-post-fmt="markdown" class="post-fmt-btn h-7 px-2.5 rounded-md text-[11px] font-bold">Markdown</button>
+                                <button type="button" data-post-fmt="bbcode" class="post-fmt-btn h-7 px-2.5 rounded-md text-[11px] font-bold">BBCode</button>
+                                <button type="button" data-post-fmt="text" class="post-fmt-btn h-7 px-2.5 rounded-md text-[11px] font-bold">纯文本</button>
+                            </div>
+                        </div>
+                        <textarea id="postOutputArea" readonly class="w-full h-40 p-2.5 rounded-lg border border-[#DED8CC] dark:border-zinc-800 bg-[#FAF9F5] dark:bg-[#0B0B0E] text-xs font-mono text-stone-800 dark:text-zinc-200 focus:border-amber-500 outline-none resize-none"></textarea>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Modal Footer (Non-overlapping Flow Footer) -->
+            <div class="shrink-0 px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:pb-3 border-t border-[#E5E0D5] dark:border-zinc-800 bg-white dark:bg-[#141417] flex flex-wrap items-center justify-end gap-2">
+                <button type="button" id="modalCopyPostBtn" class="h-10 px-3.5 rounded-lg border border-[#DED8CC] dark:border-zinc-700 text-xs font-bold text-stone-700 dark:text-zinc-200 hover:border-amber-500">复制帖子</button>
+                <button type="button" id="modalDownloadSvgBtn" class="h-10 px-3.5 rounded-lg border border-[#DED8CC] dark:border-zinc-700 text-xs font-bold text-stone-700 dark:text-zinc-200 hover:border-amber-500">下载 SVG</button>
+                <button type="button" id="modalCopyImgBtn" class="h-10 px-3.5 rounded-lg border border-[#DED8CC] dark:border-zinc-700 text-xs font-bold text-stone-700 dark:text-zinc-200 hover:border-amber-500">复制图片</button>
+                <button type="button" id="modalDownloadPngBtn" class="h-10 px-4 rounded-lg bg-amber-600 hover:bg-amber-700 dark:bg-amber-500 dark:hover:bg-amber-400 text-white dark:text-zinc-950 text-xs font-bold shadow-sm">下载 PNG</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- L5: Top Center Portal Toast -->
+    <div id="toastPortal" role="status" aria-live="polite"
+         class="fixed top-3 sm:top-5 left-1/2 z-[60] pointer-events-none px-4 py-2 rounded-full bg-stone-900 dark:bg-amber-500 text-white dark:text-zinc-950 text-xs font-bold shadow-xl whitespace-nowrap">
+        已复制
     </div>
 
     <script type="module" src="/src/main.js"></script>
