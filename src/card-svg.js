@@ -120,7 +120,7 @@ function renderLabel(icons, p, key, text, x, y, size = 14) {
 }
 
 function renderFieldBox(p, x, y, width, height) {
-    return `<rect x="${x}" y="${y}" width="${width}" height="${height}" rx="7" fill="${p.fieldFill}" fill-opacity="${p.fieldOpacity}" stroke="${p.fieldStroke}" stroke-opacity="${p.fieldStrokeOpacity}"/>`;
+    return `<rect x="${x}" y="${y}" width="${width}" height="${height}" rx="11" fill="${p.fieldFill}" fill-opacity="${p.fieldOpacity}" stroke="${p.fieldStroke}" stroke-opacity="${p.fieldStrokeOpacity}"/>`;
 }
 
 function renderHeaderPills(p, badges, startX, maxRightX) {
@@ -151,7 +151,7 @@ function renderRightStatus(p, dailyAutoUpdate, rightText = '') {
     return `<text x="676" y="39" text-anchor="end" font-size="11" font-weight="500" fill="${p.creditInk}">${escapeXml(label)}</text>`;
 }
 
-function renderBaseDefs({ p, cardH, barWidth = 100, animated = true, steps = 0 }) {
+function renderBaseDefs({ p, cardH, H = cardH + 84, barWidth = 100, animated = true, steps = 0 }) {
     const animCss = animated ? `
         @media (prefers-reduced-motion: no-preference) {
             .shine,.days-icon,.bar-light { animation: shine 10s ease-in-out infinite; }
@@ -185,16 +185,19 @@ function renderBaseDefs({ p, cardH, barWidth = 100, animated = true, steps = 0 }
     </style>
     <defs>
         <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse">
-            <path d="M24 0H0V24" fill="none" stroke="${p.ink}" stroke-opacity=".085"/>
+            <path d="M24 0H0V24" fill="none" stroke="${p.ink}" stroke-opacity=".075"/>
         </pattern>
         <linearGradient id="paper" x2="0" y2="1"><stop stop-color="${p.paperTop}"/><stop offset="1" stop-color="${p.paperBottom}"/></linearGradient>
+        <radialGradient id="ambientWarm" cx="76%" cy="20%" r="52%"><stop stop-color="#f59e0b" stop-opacity="${p.dark ? '.13' : '.12'}"/><stop offset="1" stop-color="#f59e0b" stop-opacity="0"/></radialGradient>
+        <radialGradient id="ambientCool" cx="20%" cy="84%" r="48%"><stop stop-color="#6366f1" stop-opacity="${p.dark ? '.12' : '.08'}"/><stop offset="1" stop-color="#6366f1" stop-opacity="0"/></radialGradient>
         <linearGradient id="progress"><stop stop-color="#d97706"/><stop offset="1" stop-color="#fbbf24"/></linearGradient>
         <linearGradient id="gold" x2="0" y2="1"><stop offset=".1" stop-color="#fff9ed"/><stop offset=".9" stop-color="#fbbf24"/></linearGradient>
         <linearGradient id="glint"><stop stop-color="white" stop-opacity="0"/><stop offset=".5" stop-color="white"/><stop offset="1" stop-color="white" stop-opacity="0"/></linearGradient>
-        <linearGradient id="topline"><stop stop-color="#f59e0b" stop-opacity="0"/><stop offset=".5" stop-color="${p.amber}" stop-opacity="${p.dark ? '.42' : '.62'}"/><stop offset="1" stop-color="#f59e0b" stop-opacity="0"/></linearGradient>
+        <linearGradient id="topline"><stop stop-color="#f59e0b" stop-opacity="0"/><stop offset=".5" stop-color="${p.amber}" stop-opacity="${p.dark ? '.46' : '.62'}"/><stop offset="1" stop-color="#f59e0b" stop-opacity="0"/></linearGradient>
         <filter id="glow" x="-30%" y="-80%" width="160%" height="260%"><feDropShadow dx="0" dy="0" stdDeviation="10" flood-color="#f59e0b" flood-opacity=".35"/></filter>
-        <filter id="shadow" x="-10%" y="-20%" width="120%" height="140%"><feDropShadow dx="0" dy="6" stdDeviation="9" flood-color="${p.dark ? '#000000' : '#0f172a'}" flood-opacity="${p.dark ? '.42' : '.13'}"/></filter>
-        <clipPath id="card"><rect x="20" y="64" width="664" height="${cardH}" rx="20"/></clipPath>
+        <filter id="shadow" x="-10%" y="-20%" width="120%" height="140%"><feDropShadow dx="0" dy="8" stdDeviation="11" flood-color="${p.dark ? '#000000' : '#0f172a'}" flood-opacity="${p.dark ? '.44' : '.12'}"/></filter>
+        <clipPath id="outer"><rect width="704" height="${H}" rx="20"/></clipPath>
+        <clipPath id="card"><rect x="20" y="64" width="664" height="${cardH}" rx="24"/></clipPath>
         <clipPath id="digits"><use href="#amount"/></clipPath>
         <clipPath id="filled"><rect width="${Math.max(1, barWidth)}" height="6" rx="3"/></clipPath>
     </defs>`;
@@ -269,9 +272,10 @@ export function renderCardSvg(portfolio, options = {}) {
     const priceSize = fitFontSize(`${priceDisplay} ${converted}`, 20, 206);
 
     const rateVal = Number(m.exactExchangeRate || 1).toFixed(4);
+    const dailySuffix = ` · 日均 ${settleSym}${Number(m.dailySettle || 0).toFixed(2)}`;
     const equivalent = m.currency !== portfolio.settleCurrency
-        ? `≈ ${Number(m.remainingOrig || 0).toFixed(2)} ${m.currency}${portfolio.creditSettle > 0 ? ` · 含余额 ${settleSym}${portfolio.creditSettle.toFixed(2)}` : ''}`
-        : `日均 ${settleSym}${Number(m.dailySettle || 0).toFixed(2)} / 天${portfolio.creditSettle > 0 ? ` · 含余额 ${settleSym}${portfolio.creditSettle.toFixed(2)}` : ''}`;
+        ? `≈ ${Number(m.remainingOrig || 0).toFixed(2)} ${m.currency}${portfolio.creditSettle > 0 ? ` · 余额 ${settleSym}${portfolio.creditSettle.toFixed(2)}` : dailySuffix}`
+        : `日均 ${settleSym}${Number(m.dailySettle || 0).toFixed(2)} / 天${portfolio.creditSettle > 0 ? ` · 余额 ${settleSym}${portfolio.creditSettle.toFixed(2)}` : ''}`;
 
     const steps = animated ? Math.min(percent, 40) : 0;
     const frames = Array.from({ length: steps }, (_, i) =>
@@ -285,10 +289,15 @@ export function renderCardSvg(portfolio, options = {}) {
         ? renderHeaderPills(p, m.badges, 28 + titleWidth + 12, 598)
         : '';
 
-    const quoteBox = (x, key, title, numberText, color) => `
+    const pctLabel = portfolio.askPremiumPct !== null && Math.abs(premiumNum) >= 0.005
+        ? `${premiumNum > 0 ? '+' : ''}${portfolio.askPremiumPct.toFixed(1)}%`
+        : '';
+
+    const quoteBox = (x, key, title, numberText, color, badge = '') => `
         ${renderLabel(icons, p, key, title, x, 286, 15)}
-        <rect x="${x}" y="296" width="148" height="36" rx="7" fill="#ffffff" fill-opacity="${dark ? '.05' : '.62'}" stroke="${color}" stroke-opacity=".3"/>
-        <text x="${x + 11}" y="320" font-weight="700" font-size="${fitFontSize(numberText, 17, 112)}" fill="${color}"><tspan fill="${p.soft}" font-size="12">${escapeXml(settleSym)} </tspan><tspan dx="2">${escapeXml(numberText)}</tspan></text>`;
+        ${badge ? `<text x="${x + 146}" y="286" text-anchor="end" font-size="11" font-weight="700" fill="${color}">${escapeXml(badge)}</text>` : ''}
+        <rect x="${x}" y="296" width="148" height="36" rx="11" fill="#ffffff" fill-opacity="${dark ? '.05' : '.62'}" stroke="${color}" stroke-opacity=".32"/>
+        <text x="${x + 12}" y="320" font-weight="700" font-size="${fitFontSize(numberText, 17, 110)}" fill="${color}"><tspan fill="${p.soft}" font-size="12">${escapeXml(settleSym)} </tspan><tspan dx="2">${escapeXml(numberText)}</tspan></text>`;
 
     const dueFormatted = String(m.dueDate || portfolio.tradeDate || '').replaceAll('-', '/');
     const tradeFormatted = String(portfolio.tradeDate || '').replaceAll('-', '/');
@@ -297,19 +306,23 @@ export function renderCardSvg(portfolio, options = {}) {
 
     return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" font-family="system-ui, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, Noto Sans, sans-serif" font-size="16" font-weight="500" fill="${p.ink}">
     <title>${escapeXml(`${m.name || 'VPS 剩余价值'} ${settleSym}${amount}，剩余 ${days} 天`)}</title>
-    ${renderBaseDefs({ p, cardH, barWidth, animated, steps })}
+    ${renderBaseDefs({ p, cardH, H, barWidth, animated, steps })}
+    <g clip-path="url(#outer)">
     <rect width="${W}" height="${H}" fill="url(#paper)"/>
+    <rect width="${W}" height="${H}" fill="url(#ambientWarm)"/>
+    <rect width="${W}" height="${H}" fill="url(#ambientCool)"/>
     <rect width="${W}" height="${H}" fill="url(#grid)"/>
+    </g>
     <text x="28" y="44" font-size="${titleFontSize}" font-weight="700" fill="${p.titleInk}">${escapeXml(titleText)}</text>
     ${headerPills}
     ${renderRightStatus(p, dailyAutoUpdate, 'VPS-JSQ')}
-    <rect x="20" y="64" width="664" height="${cardH}" rx="20" fill="${p.cardFill}" filter="url(#shadow)"/>
+    <rect x="20" y="64" width="664" height="${cardH}" rx="24" fill="${p.cardFill}" filter="url(#shadow)"/>
     <g clip-path="url(#card)">
         <rect x="20" y="64" width="284" height="${cardH}" fill="${p.panel}"/>
         <path d="M304 64V360M48 174H276" stroke="${p.line}"/>
     </g>
-    <rect x="20" y="64" width="664" height="${cardH}" rx="20" fill="none" stroke="#ffffff" stroke-opacity="${dark ? '.1' : '.9'}"/>
-    <rect x="44" y="64" width="616" height="1" fill="url(#topline)"/>
+    <rect x="20" y="64" width="664" height="${cardH}" rx="24" fill="none" stroke="#ffffff" stroke-opacity="${dark ? '.11' : '.92'}"/>
+    <rect x="48" y="64" width="608" height="1" fill="url(#topline)"/>
 
     ${renderLabel(icons, p, 'renewal', m.hasDiffRenewal ? '首购 → 续费' : '续费', 48, 105)}
     ${renderFieldBox(p, 48, 116, 228, 40)}
@@ -317,7 +330,7 @@ export function renderCardSvg(portfolio, options = {}) {
 
     ${renderLabel(icons, p, 'cycle', '付款周期', 48, 205, 13)}
     ${renderLabel(icons, p, 'rate', m.currency === portfolio.settleCurrency ? `结算 · ${portfolio.settleCurrency}` : `汇率 · ${m.currency}`, 172, 205, 16)}
-    <rect x="54" y="217" width="66" height="25" rx="6" fill="${cycleColor}" fill-opacity=".11" stroke="${cycleColor}" stroke-opacity=".55"/>
+    <rect x="54" y="217" width="66" height="25" rx="9" fill="${cycleColor}" fill-opacity=".12" stroke="${cycleColor}" stroke-opacity=".55"/>
     <text x="87" y="235" text-anchor="middle" font-size="13.5" font-weight="700" fill="${cycleColor}">${escapeXml(m.cycleLabel || cycleTheme.name)}</text>
     <text x="179" y="235" text-anchor="middle" font-weight="400" fill="${p.soft}">${escapeXml(settleSym)}</text>
     <text x="191" y="235" font-size="${fitFontSize(rateVal, 16, 84)}" font-weight="700" fill="${p.amber}">${escapeXml(rateVal)}</text>
@@ -350,7 +363,7 @@ export function renderCardSvg(portfolio, options = {}) {
         <svg x="698" y="236" width="52" height="20" viewBox="-50 -15 52 20" overflow="hidden" font-size="${fitFontSize(`${percent}%`, 13, 42)}" text-anchor="end" font-weight="700" fill="${p.amber}">
             <g class="count">${frames}<text>${percent}%</text></g>
         </svg>
-        ${hasQuote ? quoteBox(432, 'premium', premiumNum < -0.005 ? '折价' : '溢价', premiumStr, premiumColor) + quoteBox(600, 'sale', '总价', saleNum.toFixed(2), p.violet) : ''}
+        ${hasQuote ? quoteBox(432, 'premium', premiumNum < -0.005 ? '折价' : '溢价', premiumStr, premiumColor, pctLabel) + quoteBox(600, 'sale', '总价', saleNum.toFixed(2), p.violet) : ''}
         ${hasFeeNote ? `<text x="748" y="349" text-anchor="end" font-size="11" font-weight="600" fill="${p.muted}">${escapeXml(`买家实付 ${settleSym}${portfolio.buyerTotal.toFixed(2)} · 卖家实收 ${settleSym}${portfolio.sellerNet.toFixed(2)}`)}</text>` : ''}
     </g>
 </svg>`;
@@ -416,18 +429,22 @@ function renderMultiMachineSvg(portfolio, { p, icons, animated, showSpecs, daily
 
     return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" font-family="system-ui, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, Noto Sans, sans-serif" font-size="16" font-weight="500" fill="${p.ink}">
     <title>${escapeXml(`VPS 打包估值 (${active.length} 台) ${settleSym}${amount}`)}</title>
-    ${renderBaseDefs({ p, cardH, barWidth: 100, animated, steps: 0 })}
+    ${renderBaseDefs({ p, cardH, H, barWidth: 100, animated, steps: 0 })}
+    <g clip-path="url(#outer)">
     <rect width="${W}" height="${H}" fill="url(#paper)"/>
+    <rect width="${W}" height="${H}" fill="url(#ambientWarm)"/>
+    <rect width="${W}" height="${H}" fill="url(#ambientCool)"/>
     <rect width="${W}" height="${H}" fill="url(#grid)"/>
+    </g>
     <text x="28" y="44" font-size="25" font-weight="700" fill="${p.titleInk}">${escapeXml(`🐔 VPS 打包估值 · ${active.length} 台`)}</text>
     ${renderRightStatus(p, dailyAutoUpdate, portfolio.tradeDate)}
-    <rect x="20" y="64" width="664" height="${cardH}" rx="20" fill="${p.cardFill}" filter="url(#shadow)"/>
+    <rect x="20" y="64" width="664" height="${cardH}" rx="24" fill="${p.cardFill}" filter="url(#shadow)"/>
     <g clip-path="url(#card)">
         <rect x="20" y="64" width="308" height="${cardH}" fill="${p.panel}"/>
         <path d="M328 64V${64 + cardH}" stroke="${p.line}"/>
     </g>
-    <rect x="20" y="64" width="664" height="${cardH}" rx="20" fill="none" stroke="#ffffff" stroke-opacity="${p.dark ? '.1' : '.9'}"/>
-    <rect x="44" y="64" width="616" height="1" fill="url(#topline)"/>
+    <rect x="20" y="64" width="664" height="${cardH}" rx="24" fill="none" stroke="#ffffff" stroke-opacity="${p.dark ? '.11' : '.92'}"/>
+    <rect x="48" y="64" width="608" height="1" fill="url(#topline)"/>
 
     ${renderLabel(icons, p, 'bundle', `资产清单 (${active.length})`, 40, 96, 14)}
     ${rows.join('')}
@@ -495,18 +512,22 @@ export function renderPoolCardSvg(poolResult, options = {}) {
 
     return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" font-family="system-ui, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, Noto Sans, sans-serif" font-size="16" font-weight="500" fill="${p.ink}">
     <title>${escapeXml(`${title} ${sym}${totalStr}`)}</title>
-    ${renderBaseDefs({ p, cardH, barWidth: 100, animated, steps: 0 })}
+    ${renderBaseDefs({ p, cardH, H, barWidth: 100, animated, steps: 0 })}
+    <g clip-path="url(#outer)">
     <rect width="${W}" height="${H}" fill="url(#paper)"/>
+    <rect width="${W}" height="${H}" fill="url(#ambientWarm)"/>
+    <rect width="${W}" height="${H}" fill="url(#ambientCool)"/>
     <rect width="${W}" height="${H}" fill="url(#grid)"/>
+    </g>
     <text x="28" y="44" font-size="25" font-weight="700" fill="${p.titleInk}">${escapeXml(title)}</text>
     ${renderRightStatus(p, false, `${members.length} 人 · ${poolResult.tradeDate}`)}
-    <rect x="20" y="64" width="664" height="${cardH}" rx="20" fill="${p.cardFill}" filter="url(#shadow)"/>
+    <rect x="20" y="64" width="664" height="${cardH}" rx="24" fill="${p.cardFill}" filter="url(#shadow)"/>
     <g clip-path="url(#card)">
         <rect x="20" y="64" width="308" height="${cardH}" fill="${p.panel}"/>
         <path d="M328 64V${64 + cardH}" stroke="${p.line}"/>
     </g>
-    <rect x="20" y="64" width="664" height="${cardH}" rx="20" fill="none" stroke="#ffffff" stroke-opacity="${p.dark ? '.1' : '.9'}"/>
-    <rect x="44" y="64" width="616" height="1" fill="url(#topline)"/>
+    <rect x="20" y="64" width="664" height="${cardH}" rx="24" fill="none" stroke="#ffffff" stroke-opacity="${p.dark ? '.11' : '.92'}"/>
+    <rect x="48" y="64" width="608" height="1" fill="url(#topline)"/>
 
     ${renderLabel(icons, p, 'users', `成员明细 (${members.length})`, 40, 96, 14)}
     ${rows.join('')}

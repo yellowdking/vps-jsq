@@ -40,9 +40,7 @@ const CURRENCY_LABEL_MAP = Object.fromEntries(
     CURRENCY_LIST.map((c) => [c.code, `${c.code} ${c.name}`])
 );
 
-const CURRENCY_OPTIONS_HTML = CURRENCY_LIST
-    .map((c) => `<option value="${c.code}">${c.code} ${c.name}</option>`)
-    .join('');
+let activeCurrencyMenu = null;
 
 function getNextBlackFridayISO(todayISO) {
     const [y] = todayISO.split('-').map(Number);
@@ -173,7 +171,8 @@ const els = {
     toggleFeesPanelBtn: document.getElementById('toggleFeesPanelBtn'),
     toggleExactTimeBtn: document.getElementById('toggleExactTimeBtn'),
     toggleFloorBtn: document.getElementById('toggleFloorBtn'),
-    settleCurrencySelect: document.getElementById('settleCurrencySelect'),
+    settleCurrencyBtn: document.getElementById('settleCurrencyBtn'),
+    settleCurrencyDisplay: document.getElementById('settleCurrencyDisplay'),
     customCycleInput: document.getElementById('customCycleInput'),
     shareLinkBtn: document.getElementById('shareLinkBtn'),
     resetBtn: document.getElementById('resetBtn'),
@@ -189,9 +188,11 @@ const els = {
 
     feesSubPanel: document.getElementById('feesSubPanel'),
     creditInput: document.getElementById('creditInput'),
-    creditCurrencySelect: document.getElementById('creditCurrencySelect'),
+    creditCurrencyBtn: document.getElementById('creditCurrencyBtn'),
+    creditCurrencyDisplay: document.getElementById('creditCurrencyDisplay'),
     pushFeeInput: document.getElementById('pushFeeInput'),
-    pushCurrencySelect: document.getElementById('pushCurrencySelect'),
+    pushCurrencyBtn: document.getElementById('pushCurrencyBtn'),
+    pushCurrencyDisplay: document.getElementById('pushCurrencyDisplay'),
     pushPayerBtn: document.getElementById('pushPayerBtn'),
     escrowPctInput: document.getElementById('escrowPctInput'),
     escrowPayerBtn: document.getElementById('escrowPayerBtn'),
@@ -208,6 +209,7 @@ const els = {
     progressBar: document.getElementById('progressBar'),
     progressText: document.getElementById('progressText'),
     extraSummaryLine: document.getElementById('extraSummaryLine'),
+    premiumPctBadge: document.getElementById('premiumPctBadge'),
     premiumPrefix: document.getElementById('premiumPrefix'),
     salePrefix: document.getElementById('salePrefix'),
     premiumInput: document.getElementById('premiumInput'),
@@ -219,12 +221,13 @@ const els = {
     // Split View
     splitBenchRenewBtn: document.getElementById('splitBenchRenewBtn'),
     splitBenchRemBtn: document.getElementById('splitBenchRemBtn'),
-    splitSettleSelect: document.getElementById('splitSettleSelect'),
+    splitSettleBtn: document.getElementById('splitSettleBtn'),
+    splitSettleDisplay: document.getElementById('splitSettleDisplay'),
     splitPriceInput: document.getElementById('splitPriceInput'),
     splitPricePreview: document.getElementById('splitPricePreview'),
     splitCurrencySymbol: document.getElementById('splitCurrencySymbol'),
+    splitCurrencyBtn: document.getElementById('splitCurrencyBtn'),
     splitCurrencyDisplay: document.getElementById('splitCurrencyDisplay'),
-    splitCurrencySelect: document.getElementById('splitCurrencySelect'),
     splitCycleGrid: document.getElementById('splitCycleGrid'),
     splitDatesRow: document.getElementById('splitDatesRow'),
     splitDueDate: document.getElementById('splitDueDate'),
@@ -245,6 +248,10 @@ const els = {
     splitMemberRows: document.getElementById('splitMemberRows'),
     copyPoolBtn: document.getElementById('copyPoolBtn'),
     openPoolCardBtn: document.getElementById('openPoolCardBtn'),
+
+    // Custom Frosted Glass Currency Popover
+    currencyMenu: document.getElementById('currencyMenu'),
+    currencyMenuGrid: document.getElementById('currencyMenuGrid'),
 
     // Image Modal
     imageModal: document.getElementById('imageModal'),
@@ -575,16 +582,11 @@ function renderMachinesList() {
                                 币种
                             </label>
                         </div>
-                        <div class="relative select-wrapper">
-                            <div class="glass-input glass-select-face w-full h-10 md:h-12 pl-3 md:pl-4 pr-8 text-sm md:text-base font-medium flex items-center justify-between pointer-events-none">
-                                <span data-cur-display="${index}" class="truncate">${escapeXml(CURRENCY_LABEL_MAP[m.currency] || m.currency)}</span>
-                                <svg class="w-3.5 h-3.5 text-slate-400 dark:text-zinc-500 shrink-0 absolute right-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
-                            </div>
-                            <select data-field="currency" data-idx="${index}" aria-label="币种"
-                                    class="absolute inset-0 w-full h-full opacity-0 cursor-pointer">
-                                ${CURRENCY_OPTIONS_HTML}
-                            </select>
-                        </div>
+                        <button type="button" data-action="open-currency-menu" data-idx="${index}" aria-haspopup="listbox" aria-expanded="false"
+                                class="glass-input w-full h-10 md:h-12 pl-3.5 md:pl-4 pr-3 text-sm md:text-base font-medium flex items-center justify-between cursor-pointer">
+                            <span data-cur-display="${index}" class="truncate">${escapeXml(CURRENCY_LABEL_MAP[m.currency] || m.currency)}</span>
+                            <svg class="cur-trigger-chevron w-3.5 h-3.5 text-slate-400 dark:text-zinc-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                        </button>
                     </div>
                 </div>
 
@@ -671,10 +673,8 @@ function renderMachinesList() {
         return `<div class="${isMulti ? 'sub-glass-panel p-3.5' : ''}">${multiHeader}${body}</div>`;
     }).join('');
 
-    // Sync select values & currency symbol paddings after DOM insert
+    // Sync currency symbol paddings after DOM insert
     machines.forEach((m, idx) => {
-        const sel = els.machinesContainer.querySelector(`select[data-field="currency"][data-idx="${idx}"]`);
-        if (sel) sel.value = m.currency;
         const priceEl = els.machinesContainer.querySelector(`input[data-field="price"][data-idx="${idx}"]`);
         const symEl = els.machinesContainer.querySelector(`[data-sym-idx="${idx}"]`);
         adjustSymbolPadding(priceEl, symEl);
@@ -713,7 +713,7 @@ function renderMoreDrawerControls() {
     els.specSubPanel.classList.toggle('hidden', !state.specOpen);
     els.feesSubPanel.classList.toggle('hidden', !state.feesOpen);
 
-    els.settleCurrencySelect.value = v.settleCurrency;
+    els.settleCurrencyDisplay.textContent = CURRENCY_LABEL_MAP[v.settleCurrency] || v.settleCurrency;
     const isPreset = MAIN_CYCLES.some((c) => c.days === Number(m0.cycle));
     if (document.activeElement !== els.customCycleInput) {
         els.customCycleInput.value = isPreset ? '' : String(m0.cycle);
@@ -729,15 +729,15 @@ function renderMoreDrawerControls() {
     els.routeTagsBox.innerHTML = ROUTE_TAG_PRESETS.map((tag) => {
         const active = (m0.tags || []).includes(tag);
         return `<button type="button" data-route-tag="${escapeXml(tag)}"
-                        class="h-6 px-2 rounded-full text-[11px] font-medium border transition-colors ${active
+                        class="h-6 px-2.5 rounded-full text-[11px] font-medium border transition-colors ${active
                             ? 'border-amber-500 bg-amber-500/15 text-amber-600 dark:text-amber-400 font-semibold'
                             : 'border-slate-300/60 dark:border-white/10 text-slate-500 dark:text-zinc-400 hover:border-amber-500'}">${escapeXml(tag)}</button>`;
     }).join('');
 
     if (document.activeElement !== els.creditInput) els.creditInput.value = v.fees.credit || '';
-    els.creditCurrencySelect.value = v.fees.creditCurrency || 'USD';
+    els.creditCurrencyDisplay.textContent = v.fees.creditCurrency || 'USD';
     if (document.activeElement !== els.pushFeeInput) els.pushFeeInput.value = v.fees.pushFee || '';
-    els.pushCurrencySelect.value = v.fees.pushCurrency || 'USD';
+    els.pushCurrencyDisplay.textContent = v.fees.pushCurrency || 'USD';
     els.pushPayerBtn.textContent = PAYER_LABELS[v.fees.pushPayer] || '买家付';
     if (document.activeElement !== els.escrowPctInput) els.escrowPctInput.value = v.fees.escrowPct || '';
     els.escrowPayerBtn.textContent = PAYER_LABELS[v.fees.escrowPayer] || '买家付';
@@ -748,8 +748,7 @@ function renderSplitForm() {
     const isRem = s.benchmark === 'remaining';
     els.splitBenchRenewBtn.setAttribute('aria-selected', String(!isRem));
     els.splitBenchRemBtn.setAttribute('aria-selected', String(isRem));
-    els.splitSettleSelect.value = s.settleCurrency;
-    els.splitCurrencySelect.value = s.currency;
+    els.splitSettleDisplay.textContent = `结算 ${s.settleCurrency}`;
     if (els.splitCurrencyDisplay) els.splitCurrencyDisplay.textContent = CURRENCY_LABEL_MAP[s.currency] || s.currency;
     els.splitCurrencySymbol.textContent = CURRENCY_SYMBOLS[s.currency] || s.currency;
     adjustSymbolPadding(els.splitPriceInput, els.splitCurrencySymbol);
@@ -892,7 +891,7 @@ function recalculateAndRenderResults() {
         els.progressText.textContent = `${avgPct}%`;
     } else if (m0) {
         if (m0.currency !== p.settleCurrency) {
-            els.originalCurrencyValue.textContent = `≈ ${m0.remainingOrig.toFixed(2)} ${m0.currency}`;
+            els.originalCurrencyValue.textContent = `≈ ${m0.remainingOrig.toFixed(2)} ${m0.currency} · 日均 ${sym}${m0.dailySettle.toFixed(2)}`;
         } else {
             els.originalCurrencyValue.textContent = `日均 ${sym}${m0.dailySettle.toFixed(2)} / 天`;
         }
@@ -911,6 +910,17 @@ function recalculateAndRenderResults() {
         els.daysUnitLabel.textContent = 'DAYS';
         els.progressBar.style.width = '0%';
         els.progressText.textContent = '0%';
+    }
+
+    // Smart premium % micro-badge
+    if (p.hasAsk && p.askPremiumPct !== null && Math.abs(p.askDelta) >= 0.005) {
+        const isPos = p.askDelta > 0;
+        els.premiumPctBadge.textContent = `${isPos ? '+' : ''}${p.askPremiumPct.toFixed(1)}%`;
+        els.premiumPctBadge.className = `text-[10px] font-bold tabular-nums px-1.5 py-0.5 rounded-full leading-none ${isPos
+            ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+            : 'bg-rose-500/15 text-rose-600 dark:text-rose-400'}`;
+    } else {
+        els.premiumPctBadge.classList.add('hidden');
     }
 
     // Optional credit / fee concise lines
@@ -1016,6 +1026,56 @@ function updateModalPreview() {
     els.svgPreviewHost.innerHTML = animatedSvg;
 }
 
+function closeCurrencyMenu() {
+    if (!activeCurrencyMenu) return;
+    activeCurrencyMenu.trigger?.setAttribute('aria-expanded', 'false');
+    activeCurrencyMenu = null;
+    els.currencyMenu.classList.add('hidden');
+}
+
+function openCurrencyMenu(triggerEl, selectedCode, onSelect) {
+    if (activeCurrencyMenu && activeCurrencyMenu.trigger === triggerEl) {
+        closeCurrencyMenu();
+        return;
+    }
+    closeCurrencyMenu();
+    activeCurrencyMenu = { trigger: triggerEl, onSelect };
+    triggerEl.setAttribute('aria-expanded', 'true');
+
+    els.currencyMenuGrid.innerHTML = CURRENCY_LIST.map((c) => {
+        const selected = c.code === selectedCode;
+        const rate = getEffectiveRate(c.code, state.ratesInfo.rates, state.valuation.customRates);
+        const rateText = c.code === 'CNY' ? '1.00' : (rate < 0.1 ? rate.toFixed(4) : rate.toFixed(2));
+        return `<button type="button" role="option" data-pick-currency="${c.code}" aria-selected="${selected ? 'true' : 'false'}" class="cur-option">
+            <span class="flex items-center gap-2 min-w-0">
+                <span class="cur-badge tabular-nums">${escapeXml(c.symbol)}</span>
+                <span class="flex flex-col min-w-0 leading-tight">
+                    <span class="text-xs font-bold text-slate-800 dark:text-zinc-100">${c.code}</span>
+                    <span class="text-[10px] text-slate-400 dark:text-zinc-500 truncate">${c.name}</span>
+                </span>
+            </span>
+            <span class="text-[10px] font-semibold tabular-nums text-slate-400 dark:text-zinc-500 shrink-0">${rateText}</span>
+        </button>`;
+    }).join('');
+
+    els.currencyMenu.classList.remove('hidden');
+    const rect = triggerEl.getBoundingClientRect();
+    const menuRect = els.currencyMenu.getBoundingClientRect();
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    let left = rect.left + (rect.width - menuRect.width) / 2;
+    left = Math.max(12, Math.min(vw - menuRect.width - 12, left));
+    let top = rect.bottom + 8;
+    if (top + menuRect.height > vh - 12 && rect.top - menuRect.height - 8 >= 12) {
+        top = rect.top - menuRect.height - 8;
+        els.currencyMenu.style.transformOrigin = 'bottom center';
+    } else {
+        els.currencyMenu.style.transformOrigin = 'top center';
+    }
+    els.currencyMenu.style.left = `${Math.round(left)}px`;
+    els.currencyMenu.style.top = `${Math.round(top)}px`;
+}
+
 function bindEvents() {
     // Theme & Tab
     els.themeToggle.addEventListener('click', () => {
@@ -1068,24 +1128,22 @@ function bindEvents() {
         debouncedPersist();
     });
 
-    els.machinesContainer.addEventListener('change', (e) => {
-        const t = e.target;
-        if (t.dataset.field === 'currency') {
-            const idx = Number(t.dataset.idx);
-            const m = state.valuation.machines[idx];
-            if (!m) return;
-            m.currency = t.value;
-            const symEl = els.machinesContainer.querySelector(`[data-sym-idx="${idx}"]`);
-            const displayEl = els.machinesContainer.querySelector(`[data-cur-display="${idx}"]`);
-            const priceEl = els.machinesContainer.querySelector(`input[data-field="price"][data-idx="${idx}"]`);
-            if (symEl) symEl.textContent = CURRENCY_SYMBOLS[m.currency] || m.currency;
-            if (displayEl) displayEl.textContent = CURRENCY_LABEL_MAP[m.currency] || m.currency;
-            adjustSymbolPadding(priceEl, symEl);
-            syncRateInputFromState();
-            recalculateAndRenderResults();
-            persistState();
-        }
+    els.currencyMenuGrid.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-pick-currency]');
+        if (!btn || !activeCurrencyMenu) return;
+        const code = btn.dataset.pickCurrency;
+        const cb = activeCurrencyMenu.onSelect;
+        closeCurrencyMenu();
+        cb(code);
     });
+
+    document.addEventListener('click', (e) => {
+        if (!activeCurrencyMenu) return;
+        if (els.currencyMenu.contains(e.target) || activeCurrencyMenu.trigger.contains(e.target)) return;
+        closeCurrencyMenu();
+    });
+
+    window.addEventListener('resize', closeCurrencyMenu);
 
     els.machinesContainer.addEventListener('click', (e) => {
         const dateWrap = e.target.closest('.date-input-wrapper');
@@ -1106,7 +1164,20 @@ function bindEvents() {
         const idx = Number(btn.dataset.idx);
         const m = state.valuation.machines[idx];
 
-        if (action === 'set-cycle' && m) {
+        if (action === 'open-currency-menu' && m) {
+            openCurrencyMenu(btn, m.currency, (code) => {
+                m.currency = code;
+                const symEl = els.machinesContainer.querySelector(`[data-sym-idx="${idx}"]`);
+                const displayEl = els.machinesContainer.querySelector(`[data-cur-display="${idx}"]`);
+                const priceEl = els.machinesContainer.querySelector(`input[data-field="price"][data-idx="${idx}"]`);
+                if (symEl) symEl.textContent = CURRENCY_SYMBOLS[m.currency] || m.currency;
+                if (displayEl) displayEl.textContent = CURRENCY_LABEL_MAP[m.currency] || m.currency;
+                adjustSymbolPadding(priceEl, symEl);
+                syncRateInputFromState();
+                recalculateAndRenderResults();
+                persistState();
+            });
+        } else if (action === 'set-cycle' && m) {
             m.cycle = Number(btn.dataset.days) || 365;
             const group = btn.closest('[data-cycle-group]');
             group?.querySelectorAll('.cycle-btn').forEach((b) => {
@@ -1219,11 +1290,13 @@ function bindEvents() {
         persistState();
     });
 
-    els.settleCurrencySelect.addEventListener('change', () => {
-        state.valuation.settleCurrency = els.settleCurrencySelect.value;
-        renderMoreDrawerControls();
-        recalculateAndRenderResults();
-        persistState();
+    els.settleCurrencyBtn.addEventListener('click', () => {
+        openCurrencyMenu(els.settleCurrencyBtn, state.valuation.settleCurrency, (code) => {
+            state.valuation.settleCurrency = code;
+            renderMoreDrawerControls();
+            recalculateAndRenderResults();
+            persistState();
+        });
     });
 
     els.customCycleInput.addEventListener('input', () => {
@@ -1282,20 +1355,26 @@ function bindEvents() {
         recalculateAndRenderResults();
         debouncedPersist();
     });
-    els.creditCurrencySelect.addEventListener('change', () => {
-        state.valuation.fees.creditCurrency = els.creditCurrencySelect.value;
-        recalculateAndRenderResults();
-        persistState();
+    els.creditCurrencyBtn.addEventListener('click', () => {
+        openCurrencyMenu(els.creditCurrencyBtn, state.valuation.fees.creditCurrency || 'USD', (code) => {
+            state.valuation.fees.creditCurrency = code;
+            renderMoreDrawerControls();
+            recalculateAndRenderResults();
+            persistState();
+        });
     });
     els.pushFeeInput.addEventListener('input', () => {
         state.valuation.fees.pushFee = els.pushFeeInput.value;
         recalculateAndRenderResults();
         debouncedPersist();
     });
-    els.pushCurrencySelect.addEventListener('change', () => {
-        state.valuation.fees.pushCurrency = els.pushCurrencySelect.value;
-        recalculateAndRenderResults();
-        persistState();
+    els.pushCurrencyBtn.addEventListener('click', () => {
+        openCurrencyMenu(els.pushCurrencyBtn, state.valuation.fees.pushCurrency || 'USD', (code) => {
+            state.valuation.fees.pushCurrency = code;
+            renderMoreDrawerControls();
+            recalculateAndRenderResults();
+            persistState();
+        });
     });
     els.pushPayerBtn.addEventListener('click', () => {
         const cur = state.valuation.fees.pushPayer || 'buyer';
@@ -1396,18 +1475,23 @@ function bindEvents() {
         recalculateAndRenderResults();
         persistState();
     });
-    els.splitSettleSelect.addEventListener('change', () => {
-        state.split.settleCurrency = els.splitSettleSelect.value;
-        recalculateAndRenderResults();
-        persistState();
+    els.splitSettleBtn.addEventListener('click', () => {
+        openCurrencyMenu(els.splitSettleBtn, state.split.settleCurrency, (code) => {
+            state.split.settleCurrency = code;
+            renderSplitForm();
+            recalculateAndRenderResults();
+            persistState();
+        });
     });
-    els.splitCurrencySelect.addEventListener('change', () => {
-        state.split.currency = els.splitCurrencySelect.value;
-        if (els.splitCurrencyDisplay) els.splitCurrencyDisplay.textContent = CURRENCY_LABEL_MAP[state.split.currency] || state.split.currency;
-        els.splitCurrencySymbol.textContent = CURRENCY_SYMBOLS[state.split.currency] || state.split.currency;
-        adjustSymbolPadding(els.splitPriceInput, els.splitCurrencySymbol);
-        recalculateAndRenderResults();
-        persistState();
+    els.splitCurrencyBtn.addEventListener('click', () => {
+        openCurrencyMenu(els.splitCurrencyBtn, state.split.currency, (code) => {
+            state.split.currency = code;
+            if (els.splitCurrencyDisplay) els.splitCurrencyDisplay.textContent = CURRENCY_LABEL_MAP[code] || code;
+            els.splitCurrencySymbol.textContent = CURRENCY_SYMBOLS[code] || code;
+            adjustSymbolPadding(els.splitPriceInput, els.splitCurrencySymbol);
+            recalculateAndRenderResults();
+            persistState();
+        });
     });
     els.splitPriceInput.addEventListener('input', () => {
         state.split.price = els.splitPriceInput.value;
@@ -1571,6 +1655,8 @@ function bindEvents() {
     });
 
     document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape' && state.modal.open) closeImageModal();
+        if (e.key !== 'Escape') return;
+        if (activeCurrencyMenu) closeCurrencyMenu();
+        if (state.modal.open) closeImageModal();
     });
 }
