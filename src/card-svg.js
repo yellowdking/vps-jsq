@@ -1,199 +1,19 @@
-import { formatMoney } from './calculator.js';
-
-export const CARD_THEME_ALIASES = {
-    dark: 'obsidian',
-    light: 'receipt'
-};
+import { CURRENCY_SYMBOLS, formatMoney } from './calculator.js';
+import { getCycleTheme } from './cycles.js';
 
 export const CARD_THEME_OPTIONS = [
-    { id: 'obsidian', label: '暗金', dot: '#F59E0B' },
-    { id: 'receipt', label: '白票', dot: '#059669' },
-    { id: 'terminal', label: '终端', dot: '#4ADE80' },
-    { id: 'amber', label: '琥珀', dot: '#D97706' },
-    { id: 'glacier', label: '冰川', dot: '#0284C7' },
-    { id: 'poster', label: '海报', dot: '#FACC15' }
+    { id: 'dark', label: '深色', dot: '#fbbf24' },
+    { id: 'light', label: '浅色', dot: '#f59e0b' }
 ];
 
-export const CARD_THEMES = {
-    obsidian: {
-        id: 'obsidian',
-        canvasBg: '#060608',
-        dotPattern: 'rgba(255,255,255,0.09)',
-        cardBgTop: '#16161B',
-        cardBgBottom: '#0D0D10',
-        cardRadius: 16,
-        borderColor: '#27272F',
-        borderWidth: 1,
-        topAccent: '#F59E0B',
-        textPrimary: '#F4F4F5',
-        textSecondary: '#A1A1AA',
-        textMuted: '#71717A',
-        dividerColor: '#27272E',
-        amountColor: '#FBBF24',
-        amountSubColor: '#F59E0B',
-        trackColor: '#23232B',
-        progressStart: '#D97706',
-        progressEnd: '#FBBF24',
-        ringActive: '#10B981',
-        ringWarn: '#F59E0B',
-        pillBg: '#1F1F26',
-        pillBorder: '#32323D',
-        pillText: '#E4E4E7',
-        stampPremium: '#FB7185',
-        stampDiscount: '#34D399',
-        stampPar: '#FBBF24'
-    },
-    receipt: {
-        id: 'receipt',
-        canvasBg: '#EAE6DF',
-        dotPattern: null,
-        cardBgTop: '#FFFDF9',
-        cardBgBottom: '#FFFDF9',
-        cardRadius: 0,
-        sawtooth: true,
-        borderColor: '#E2DDD3',
-        borderWidth: 1,
-        topAccent: '#1C1917',
-        textPrimary: '#1C1917',
-        textSecondary: '#57534E',
-        textMuted: '#8C857B',
-        dividerColor: '#DDD6C8',
-        amountColor: '#059669',
-        amountSubColor: '#047857',
-        trackColor: '#E7E2D8',
-        progressStart: '#059669',
-        progressEnd: '#10B981',
-        ringActive: '#059669',
-        ringWarn: '#D97706',
-        pillBg: '#F3EFE6',
-        pillBorder: '#E2DDD3',
-        pillText: '#44403C',
-        stampPremium: '#D93829',
-        stampDiscount: '#047857',
-        stampPar: '#334155'
-    },
-    terminal: {
-        id: 'terminal',
-        canvasBg: '#04080C',
-        gridColor: 'rgba(34,211,238,0.05)',
-        cardBgTop: '#0A1017',
-        cardBgBottom: '#0A1017',
-        cardRadius: 12,
-        terminalBar: '#0F1722',
-        borderColor: '#1E2D3D',
-        borderWidth: 1.2,
-        topAccent: '#22D3EE',
-        textPrimary: '#E2E8F0',
-        textSecondary: '#94A3B8',
-        textMuted: '#64748B',
-        dividerColor: '#1E2D3D',
-        amountColor: '#4ADE80',
-        amountSubColor: '#22D3EE',
-        trackColor: '#162231',
-        progressStart: '#4ADE80',
-        progressEnd: '#22D3EE',
-        ringActive: '#4ADE80',
-        ringWarn: '#FBBF24',
-        pillBg: '#0F1D24',
-        pillBorder: '#155E75',
-        pillText: '#67E8F9',
-        stampPremium: '#FB7185',
-        stampDiscount: '#4ADE80',
-        stampPar: '#22D3EE'
-    },
-    amber: {
-        id: 'amber',
-        canvasBg: '#F5EBE0',
-        canvasBgBottom: '#EADBC8',
-        cardBgTop: '#FFFDFB',
-        cardBgBottom: '#FFFDFB',
-        cardRadius: 18,
-        borderColor: '#E6D3BD',
-        borderWidth: 1,
-        topAccent: '#D97706',
-        textPrimary: '#291D12',
-        textSecondary: '#785C44',
-        textMuted: '#9C826B',
-        dividerColor: '#EADBC8',
-        amountColor: '#C2410C',
-        amountSubColor: '#D97706',
-        trackColor: '#F2E6D8',
-        progressStart: '#D97706',
-        progressEnd: '#F59E0B',
-        ringActive: '#D97706',
-        ringWarn: '#DC2626',
-        pillBg: '#FDF4E7',
-        pillBorder: '#F3D9B1',
-        pillText: '#92400E',
-        stampPremium: '#DC2626',
-        stampDiscount: '#059669',
-        stampPar: '#B45309'
-    },
-    glacier: {
-        id: 'glacier',
-        canvasBg: '#DFE9F3',
-        canvasBgBottom: '#EFF5FB',
-        cardBgTop: '#FFFFFF',
-        cardBgBottom: '#F4F9FF',
-        cardRadius: 18,
-        borderColor: '#C6DBF0',
-        borderWidth: 1.2,
-        topAccent: '#0284C7',
-        textPrimary: '#0F172A',
-        textSecondary: '#475569',
-        textMuted: '#64748B',
-        dividerColor: '#DCE8F5',
-        amountColor: '#0369A1',
-        amountSubColor: '#0284C7',
-        trackColor: '#E2ECF5',
-        progressStart: '#0284C7',
-        progressEnd: '#38BDF8',
-        ringActive: '#0284C7',
-        ringWarn: '#D97706',
-        pillBg: '#E0F2FE',
-        pillBorder: '#BAE6FD',
-        pillText: '#0369A1',
-        stampPremium: '#E11D48',
-        stampDiscount: '#0D9488',
-        stampPar: '#0284C7'
-    },
-    poster: {
-        id: 'poster',
-        canvasBg: '#E5E5E0',
-        cardBgTop: '#FFFFFF',
-        cardBgBottom: '#FFFFFF',
-        cardRadius: 0,
-        hardShadow: '#111111',
-        posterTopBar: '#111111',
-        highlightBg: '#FACC15',
-        borderColor: '#111111',
-        borderWidth: 2.5,
-        topAccent: '#111111',
-        textPrimary: '#111111',
-        textSecondary: '#404040',
-        textMuted: '#737373',
-        dividerColor: '#D4D4D4',
-        amountColor: '#111111',
-        amountSubColor: '#111111',
-        trackColor: '#E5E5E5',
-        progressStart: '#10B981',
-        progressEnd: '#10B981',
-        ringActive: '#10B981',
-        ringWarn: '#EF4444',
-        pillBg: '#111111',
-        pillBorder: '#111111',
-        pillText: '#FFFFFF',
-        firstPillBg: '#FACC15',
-        firstPillText: '#111111',
-        stampPremium: '#EF4444',
-        stampDiscount: '#059669',
-        stampPar: '#111111'
-    }
-};
+const DARK_ALIASES = new Set(['dark', 'night', 'obsidian', 'terminal']);
+const LIGHT_ALIASES = new Set(['light', 'day', 'receipt', 'amber', 'glacier', 'poster']);
 
 export function resolveCardTheme(themeName) {
-    const key = CARD_THEME_ALIASES[themeName] || themeName || 'obsidian';
-    return CARD_THEMES[key] || CARD_THEMES.obsidian;
+    const raw = String(themeName || '').trim().toLowerCase();
+    if (LIGHT_ALIASES.has(raw)) return { id: 'light', dark: false };
+    if (DARK_ALIASES.has(raw)) return { id: 'dark', dark: true };
+    return { id: 'dark', dark: true };
 }
 
 /**
@@ -211,7 +31,7 @@ export function escapeXml(str) {
 }
 
 /**
- * Estimate rendered pixel width of a string using Unicode width weights + 8% margin.
+ * Estimate rendered pixel width of a string using Unicode width weights + 8% safety margin.
  */
 export function estimateTextWidth(text, fontSize = 12) {
     let units = 0;
@@ -248,177 +68,158 @@ export function truncateByPx(text, maxPx, fontSize = 12) {
     return out ? `${out}…` : '…';
 }
 
-function layoutBadgeRows(badges, startX, maxRowWidth, fontSize = 11) {
-    if (!Array.isArray(badges) || badges.length === 0) return [];
-    const rows = [];
-    let curRow = [];
+function fitFontSize(text, maxSize, maxWidth) {
+    const est = estimateTextWidth(text, maxSize);
+    if (est <= maxWidth || est <= 0) return maxSize;
+    return Math.max(10, Math.floor((maxSize * maxWidth) / est));
+}
+
+function getPalette(dark) {
+    return {
+        dark,
+        ink: dark ? '#e4e4e7' : '#1e293b',
+        muted: dark ? '#9999a5' : '#64748b',
+        soft: dark ? '#80808d' : '#8998ad',
+        panel: dark ? '#22222a' : '#f6f8fa',
+        cardFill: dark ? '#242429' : '#fcfcfe',
+        fieldFill: dark ? '#1d1d22' : '#ffffff',
+        fieldOpacity: dark ? '1' : '0.68',
+        fieldStroke: dark ? '#3f3f46' : '#94a3b8',
+        fieldStrokeOpacity: dark ? '1' : '0.38',
+        line: dark ? '#3a3a42' : '#dfe4ec',
+        amber: dark ? '#fbbf24' : '#f59e0b',
+        green: dark ? '#34d399' : '#059669',
+        red: dark ? '#f87171' : '#dc2626',
+        violet: dark ? '#c4b5fd' : '#6d28d9',
+        paperTop: dark ? '#16161a' : '#fafafb',
+        paperBottom: dark ? '#0b0b0e' : '#f0f0f4',
+        titleInk: dark ? '#a1a1aa' : '#475569',
+        creditInk: dark ? '#71717a' : '#94a3b8'
+    };
+}
+
+function buildIcons(p) {
+    return {
+        renewal: [p.dark ? '#60a5fa' : '#2563eb', '<path d="M6 1h7q7 0 5.8 6T11 14H8l-1 6H3zm14 6q-1 8-9 8H9l-1.4 8h4l.8-5H14q7 0 7.3-7.5Q21.5 8 20 7"/>'],
+        cycle: [p.dark ? '#22d3ee' : '#0891b2', `<circle cx="12" cy="12" r="12"/><path d="M12 6v6l3 3" fill="none" stroke="${p.panel}" stroke-width="3" stroke-linecap="round"/>`],
+        rate: ['none', '<path d="M3 17l6-6 4 4 8-8m-7 0h7v7" stroke="#22c55e" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>'],
+        due: [p.dark ? '#60a5fa' : '#3b82f6', '<path fill-rule="evenodd" d="M2 2h4V0h3v2h6V0h3v2h4q2 0 2 2v18q0 2-2 2H2q-2 0-2-2V4q0-2 2-2M3 5v3h18V5h-3v1h-3V5H9v1H6V5z"/>'],
+        trade: [p.dark ? '#a78bfa' : '#7c3aed', '<path fill-rule="evenodd" d="M0 2Q0 0 2 0H12L24 12 12 24 0 12ZM4.5 7.5a3 3 0 1 0 6 0 3 3 0 1 0-6 0"/>'],
+        value: [p.green, '<path d="M3 3h18a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zm10 10v-1h3v-2h-2.586l2.122-2.121-1.415-1.415L12 8.586 9.879 6.464 8.464 7.88 10.586 10H8v2h3v1H8v2h3v2h2v-2h3v-2h-3z"/>'],
+        days: ['none', '<path fill="#f59e0b" d="M7 3h10q0 4-5 7-5-3-5-7"/><path fill="#3b82f6" d="M7 21h10q0-4-5-7-5 3-5 7"/><path stroke="#78716c" stroke-width="1.3" d="M6 3h12M6 21h12"/>'],
+        premium: ['none', '<path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/>'],
+        sale: ['none', '<path d="M6 7h12M8 12h8M10 17h4" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>'],
+        bundle: [p.dark ? '#fbbf24' : '#d97706', '<rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/>'],
+        users: [p.dark ? '#a78bfa' : '#7c3aed', '<circle cx="9" cy="8" r="4"/><path d="M2 20c0-3.5 3.2-6 7-6s7 2.5 7 6"/><circle cx="17.5" cy="9.5" r="2.8" opacity="0.8"/><path d="M17.5 14c2.4.4 4.5 2.1 4.5 5" opacity="0.8"/>']
+    };
+}
+
+function renderLabel(icons, p, key, text, x, y, size = 14) {
+    const [fill, paths] = icons[key];
+    return `<g transform="translate(${x} ${y})" fill="${p.muted}" font-size="13" font-weight="700"><g transform="translate(7 -5) scale(${(size / 24).toFixed(4)})" fill="${fill}" color="${p.soft}"><g class="${key}-icon"><g transform="translate(-12 -12)">${paths}</g></g></g><text x="19">${escapeXml(text)}</text></g>`;
+}
+
+function renderFieldBox(p, x, y, width, height) {
+    return `<rect x="${x}" y="${y}" width="${width}" height="${height}" rx="7" fill="${p.fieldFill}" fill-opacity="${p.fieldOpacity}" stroke="${p.fieldStroke}" stroke-opacity="${p.fieldStrokeOpacity}"/>`;
+}
+
+function renderHeaderPills(p, badges, startX, maxRightX) {
+    if (!Array.isArray(badges) || badges.length === 0) return '';
     let curX = startX;
-
-    for (const rawBadge of badges) {
-        const text = truncateByPx(String(rawBadge), 140, fontSize);
-        const pillW = Math.ceil(estimateTextWidth(text, fontSize)) + 16;
-        if (curRow.length > 0 && curX + pillW > startX + maxRowWidth) {
-            rows.push(curRow);
-            curRow = [];
-            curX = startX;
-            if (rows.length >= 2) break;
-        }
-        curRow.push({ text, x: curX, w: pillW });
-        curX += pillW + 6;
+    const out = [];
+    for (const raw of badges.slice(0, 3)) {
+        const label = truncateByPx(String(raw), 90, 11);
+        const w = Math.ceil(estimateTextWidth(label, 11)) + 14;
+        if (curX + w > maxRightX) break;
+        out.push(
+            `<rect x="${curX}" y="24" width="${w}" height="20" rx="6" fill="${p.dark ? '#ffffff' : '#0f172a'}" fill-opacity="${p.dark ? '0.07' : '0.05'}" stroke="${p.dark ? '#ffffff' : '#64748b'}" stroke-opacity="${p.dark ? '0.12' : '0.2'}"/>`,
+            `<text x="${curX + w / 2}" y="38" text-anchor="middle" font-size="11" font-weight="600" fill="${p.muted}">${escapeXml(label)}</text>`
+        );
+        curX += w + 6;
     }
-    if (curRow.length > 0 && rows.length < 2) {
-        rows.push(curRow);
-    }
-    return rows;
+    return out.join('');
 }
 
-function buildSawtoothPath(x, y, w, h, teeth = 24) {
-    const step = w / teeth;
-    const depth = 6;
-    let d = `M ${x} ${y + depth}`;
-    for (let i = 0; i < teeth; i += 1) {
-        const mx = x + i * step + step / 2;
-        const nx = x + (i + 1) * step;
-        d += ` L ${mx.toFixed(1)} ${y} L ${nx.toFixed(1)} ${(y + depth).toFixed(1)}`;
+function renderRightStatus(p, dailyAutoUpdate, rightText = '') {
+    if (dailyAutoUpdate) {
+        return `<g transform="translate(676 38)">
+            <circle cx="-54" cy="-3.5" r="3" fill="${p.green}"/>
+            <text text-anchor="end" font-size="11" font-weight="600" fill="${p.creditInk}">每日更新</text>
+        </g>`;
     }
-    d += ` L ${x + w} ${(y + h - depth).toFixed(1)}`;
-    for (let i = teeth; i > 0; i -= 1) {
-        const mx = x + i * step - step / 2;
-        const nx = x + (i - 1) * step;
-        d += ` L ${mx.toFixed(1)} ${y + h} L ${nx.toFixed(1)} ${(y + h - depth).toFixed(1)}`;
-    }
-    d += ' Z';
-    return d;
+    const label = rightText || 'VPS-JSQ';
+    return `<text x="676" y="39" text-anchor="end" font-size="11" font-weight="500" fill="${p.creditInk}">${escapeXml(label)}</text>`;
 }
 
-function renderProgressRingSvg(cx, cy, pct, color, trackColor, textColor, isExpired) {
-    const r = 26;
-    const circ = 2 * Math.PI * r;
-    const clamped = Math.min(100, Math.max(0, pct));
-    const offset = circ * (1 - clamped / 100);
-    const strokeOpacity = clamped <= 0.1 ? '0' : '1';
-    const pctStr = isExpired ? '0.0%' : `${clamped.toFixed(1)}%`;
-    const subStr = isExpired ? '到期' : '剩余';
-
-    return [
-        `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${trackColor}" stroke-width="5"/>`,
-        `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${color}" stroke-width="5" stroke-linecap="round" stroke-dasharray="${circ.toFixed(3)} ${circ.toFixed(3)}" stroke-dashoffset="${offset.toFixed(3)}" stroke-opacity="${strokeOpacity}" transform="rotate(-90 ${cx} ${cy})"/>`,
-        `<text x="${cx}" y="${cy - 1}" text-anchor="middle" class="mono" font-size="11" font-weight="700" fill="${textColor}">${escapeXml(pctStr)}</text>`,
-        `<text x="${cx}" y="${cy + 12}" text-anchor="middle" class="sans" font-size="9" fill="${textColor}" opacity="0.75">${escapeXml(subStr)}</text>`
-    ].join('');
-}
-
-function renderStampSvg(cx, cy, tradeDate, askDelta, askPremiumPct, totalValue, settleSymbol, theme) {
-    let label = '平价';
-    let color = theme.stampPar;
-    if (askDelta >= 0.01) {
-        label = '溢价';
-        color = theme.stampPremium;
-    } else if (askDelta <= -0.01) {
-        label = '折价';
-        color = theme.stampDiscount;
-    }
-
-    const sign = askDelta >= 0.01 ? '+' : askDelta <= -0.01 ? '-' : '';
-    const deltaStr = `${sign}${settleSymbol}${Math.abs(askDelta).toFixed(2)}`;
-    const pctStr = totalValue > 0 && askPremiumPct !== null
-        ? `${askDelta >= 0.01 ? '+' : ''}${askPremiumPct.toFixed(1)}%`
-        : '--';
-
-    return `
-    <g transform="translate(${cx - 42}, ${cy - 42}) rotate(-12 42 42)" color="${color}" opacity="0.88">
-        <circle cx="42" cy="42" r="38" fill="none" stroke="currentColor" stroke-width="2.4" stroke-dasharray="48 1.6 24 1.2 62 2"/>
-        <circle cx="42" cy="42" r="33" fill="none" stroke="currentColor" stroke-width="0.9" stroke-dasharray="2.5 2"/>
-        <line x1="10" y1="30" x2="74" y2="30" stroke="currentColor" stroke-width="0.9" stroke-opacity="0.65"/>
-        <line x1="10" y1="55" x2="74" y2="55" stroke="currentColor" stroke-width="0.9" stroke-opacity="0.65"/>
-        <text x="42" y="23" text-anchor="middle" class="mono" font-size="6.8" font-weight="600" fill="currentColor">${escapeXml(tradeDate)}</text>
-        <text x="42" y="45" text-anchor="middle" class="sans" font-size="14.5" font-weight="800" letter-spacing="2" fill="currentColor">${escapeXml(label)}</text>
-        <text x="42" y="53" text-anchor="middle" class="mono" font-size="8.2" font-weight="700" fill="currentColor">${escapeXml(deltaStr)}</text>
-        <text x="42" y="67" text-anchor="middle" class="mono" font-size="7.8" font-weight="700" fill="currentColor">${escapeXml(pctStr)}</text>
-    </g>`;
-}
-
-function renderCardShell({ W, H, theme, uid }) {
-    const cardX = 24;
-    const cardY = 24;
-    const cardW = W - 48;
-    const cardH = H - 48;
-
-    const defs = [
-        `<style>
-            .sans { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei UI", "HarmonyOS Sans SC", "Noto Sans CJK SC", sans-serif; }
-            .mono { font-family: ui-monospace, "SF Mono", "JetBrains Mono", "Cascadia Mono", Consolas, "PingFang SC", monospace; font-variant-numeric: tabular-nums; }
-        </style>`,
-        `<linearGradient id="cbg_${uid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${theme.cardBgTop}"/><stop offset="100%" stop-color="${theme.cardBgBottom}"/></linearGradient>`,
-        `<linearGradient id="pbar_${uid}" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="${theme.progressStart}"/><stop offset="100%" stop-color="${theme.progressEnd}"/></linearGradient>`
-    ];
-
-    if (theme.canvasBgBottom) {
-        defs.push(`<linearGradient id="bg_${uid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${theme.canvasBg}"/><stop offset="100%" stop-color="${theme.canvasBgBottom}"/></linearGradient>`);
-    }
-    if (theme.dotPattern) {
-        defs.push(`<pattern id="dots_${uid}" width="18" height="18" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="${theme.dotPattern}"/></pattern>`);
-    }
-    if (theme.gridColor) {
-        defs.push(`<pattern id="grid_${uid}" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M 20 0 L 0 0 0 20" fill="none" stroke="${theme.gridColor}" stroke-width="1"/></pattern>`);
-    }
-
-    const bgParts = [];
-    bgParts.push(`<rect width="${W}" height="${H}" fill="${theme.canvasBgBottom ? `url(#bg_${uid})` : theme.canvasBg}"/>`);
-    if (theme.dotPattern) bgParts.push(`<rect width="${W}" height="${H}" fill="url(#dots_${uid})"/>`);
-    if (theme.gridColor) bgParts.push(`<rect width="${W}" height="${H}" fill="url(#grid_${uid})"/>`);
-
-    if (theme.hardShadow) {
-        bgParts.push(`<rect x="${cardX + 6}" y="${cardY + 6}" width="${cardW}" height="${cardH}" fill="${theme.hardShadow}"/>`);
-    }
-
-    if (theme.sawtooth) {
-        const path = buildSawtoothPath(cardX, cardY, cardW, cardH);
-        bgParts.push(`<path d="${path}" fill="url(#cbg_${uid})" stroke="${theme.borderColor}" stroke-width="${theme.borderWidth}"/>`);
-        bgParts.push(`<line x1="${cardX + 16}" y1="${cardY + 14}" x2="${cardX + cardW - 16}" y2="${cardY + 14}" stroke="${theme.topAccent}" stroke-width="2"/>`);
-    } else {
-        bgParts.push(`<rect x="${cardX}" y="${cardY}" width="${cardW}" height="${cardH}" rx="${theme.cardRadius}" fill="url(#cbg_${uid})" stroke="${theme.borderColor}" stroke-width="${theme.borderWidth}"/>`);
-        if (theme.id === 'obsidian') {
-            bgParts.push(`<line x1="${cardX + 20}" y1="${cardY + 0.5}" x2="${cardX + cardW - 20}" y2="${cardY + 0.5}" stroke="${theme.topAccent}" stroke-width="1.5" opacity="0.85"/>`);
+function renderBaseDefs({ p, cardH, barWidth = 100, animated = true, steps = 0 }) {
+    const animCss = animated ? `
+        @media (prefers-reduced-motion: no-preference) {
+            .shine,.days-icon,.bar-light { animation: shine 10s ease-in-out infinite; }
+            .days-icon { animation-name: turn; }
+            .bar-light { animation-name: travel; }
+            .fill { animation: grow 10s linear infinite; }
+            .count { animation: count 10s steps(${steps || 1}) infinite; }
         }
-        if (theme.terminalBar) {
-            bgParts.push(`<path d="M ${cardX} ${cardY + 12} Q ${cardX} ${cardY} ${cardX + 12} ${cardY} L ${cardX + cardW - 12} ${cardY} Q ${cardX + cardW} ${cardY} ${cardX + cardW} ${cardY + 12} L ${cardX + cardW} ${cardY + 32} L ${cardX} ${cardY + 32} Z" fill="${theme.terminalBar}"/>`);
-            bgParts.push(`<circle cx="${cardX + 18}" cy="${cardY + 16}" r="4.2" fill="#EF4444"/><circle cx="${cardX + 33}" cy="${cardY + 16}" r="4.2" fill="#F59E0B"/><circle cx="${cardX + 48}" cy="${cardY + 16}" r="4.2" fill="#10B981"/>`);
-            bgParts.push(`<text x="${cardX + cardW - 16}" y="${cardY + 20}" text-anchor="end" class="mono" font-size="10.5" fill="${theme.textMuted}">vps-jsq</text>`);
+        @keyframes grow { from { transform: scaleX(0) } 12.5%, to { transform: scaleX(1) } }
+        @keyframes count { from { transform: translateY(${steps * 20}px) } 12.5%, to { transform: translateY(0) } }
+        @keyframes shine {
+            0% { transform: translateX(-80px); opacity: 0; }
+            3%, 10% { opacity: .55; }
+            13%, 100% { transform: translateX(400px); opacity: 0; }
         }
-        if (theme.posterTopBar) {
-            bgParts.push(`<rect x="${cardX}" y="${cardY}" width="${cardW}" height="32" fill="${theme.posterTopBar}"/>`);
+        @keyframes turn {
+            0%, 6% { transform: rotate(0); }
+            8% { transform: rotate(-14deg); }
+            14% { transform: rotate(372deg); }
+            16%, 100% { transform: rotate(360deg); }
         }
-    }
+        @keyframes travel {
+            0%, 13% { transform: translateX(-50px); opacity: 0; }
+            15%, 18% { opacity: .9; }
+            20%, 100% { transform: translateX(${barWidth}px); opacity: 0; }
+        }` : '';
 
-    return { defs: defs.join(''), bg: bgParts.join(''), cardX, cardY, cardW, cardH };
+    return `<style>
+        text { font-variant-numeric: tabular-nums lining-nums; font-kerning: normal; }
+        ${animCss}
+    </style>
+    <defs>
+        <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse">
+            <path d="M24 0H0V24" fill="none" stroke="${p.ink}" stroke-opacity=".085"/>
+        </pattern>
+        <linearGradient id="paper" x2="0" y2="1"><stop stop-color="${p.paperTop}"/><stop offset="1" stop-color="${p.paperBottom}"/></linearGradient>
+        <linearGradient id="progress"><stop stop-color="#d97706"/><stop offset="1" stop-color="#fbbf24"/></linearGradient>
+        <linearGradient id="gold" x2="0" y2="1"><stop offset=".1" stop-color="#fff9ed"/><stop offset=".9" stop-color="#fbbf24"/></linearGradient>
+        <linearGradient id="glint"><stop stop-color="white" stop-opacity="0"/><stop offset=".5" stop-color="white"/><stop offset="1" stop-color="white" stop-opacity="0"/></linearGradient>
+        <linearGradient id="topline"><stop stop-color="#f59e0b" stop-opacity="0"/><stop offset=".5" stop-color="${p.amber}" stop-opacity="${p.dark ? '.42' : '.62'}"/><stop offset="1" stop-color="#f59e0b" stop-opacity="0"/></linearGradient>
+        <filter id="glow" x="-30%" y="-80%" width="160%" height="260%"><feDropShadow dx="0" dy="0" stdDeviation="10" flood-color="#f59e0b" flood-opacity=".35"/></filter>
+        <filter id="shadow" x="-10%" y="-20%" width="120%" height="140%"><feDropShadow dx="0" dy="6" stdDeviation="9" flood-color="${p.dark ? '#000000' : '#0f172a'}" flood-opacity="${p.dark ? '.42' : '.13'}"/></filter>
+        <clipPath id="card"><rect x="20" y="64" width="664" height="${cardH}" rx="20"/></clipPath>
+        <clipPath id="digits"><use href="#amount"/></clipPath>
+        <clipPath id="filled"><rect width="${Math.max(1, barWidth)}" height="6" rx="3"/></clipPath>
+    </defs>`;
 }
 
 /**
- * Render isomorphic VPS valuation card SVG (supports single & multi-machine portfolios).
+ * Render single-machine or multi-machine valuation card SVG (704x380 widescreen frosted glass).
  */
 export function renderCardSvg(portfolio, options = {}) {
-    const theme = resolveCardTheme(options.theme);
-    const showOriginalPrice = options.showOriginalPrice !== false;
+    const { dark } = resolveCardTheme(options.theme);
+    const p = getPalette(dark);
+    const icons = buildIcons(p);
+    const animated = options.animated !== false;
     const showSpecs = options.showSpecs !== false;
-    const showDetails = options.showDetails !== false;
-    const showRates = options.showRates !== false;
     const dailyAutoUpdate = Boolean(options.dailyAutoUpdate);
-    const uid = `${theme.id}`;
-
-    const W = 480;
-    const X_L = 52;
-    const X_R = 428;
-    const INNER_W = X_R - X_L; // 376
 
     const active = portfolio.activeMachines || [];
-    const isMulti = active.length >= 2;
-    const sym = portfolio.settleSymbol || '¥';
+    if (active.length >= 2) {
+        return renderMultiMachineSvg(portfolio, { p, icons, animated, showSpecs, dailyAutoUpdate });
+    }
 
-    // Single machine vs multi-machine layout height calculations
-    const primary = active[0] || {
-        name: 'VPS 估值',
+    const m = active[0] || {
+        name: '',
         currency: 'USD',
+        cycleDays: 365,
         cycleLabel: '年付',
         dueDate: portfolio.tradeDate,
         buyOrig: 0,
@@ -430,326 +231,296 @@ export function renderCardSvg(portfolio, options = {}) {
         dailySettle: 0,
         daysRemaining: 0,
         hoursRemaining: 0,
-        usedDays: 0,
         baseDays: 365,
         progress: 0,
         visualProgress: 0,
+        exactExchangeRate: 1,
         isExpired: true,
         badges: []
     };
 
-    const hTop = theme.id === 'terminal' ? 40 : theme.id === 'poster' ? 38 : theme.id === 'receipt' ? 24 : 28;
-    const hHeader = 22;
-    const hHero = isMulti ? 102 : 144;
+    const W = 704;
+    const H = 380;
+    const cardH = 296;
+    const settleSym = portfolio.settleSymbol || '¥';
+    const origSym = CURRENCY_SYMBOLS[m.currency] || m.currency;
+    const cycleTheme = getCycleTheme(m.cycleDays || m.baseDays || 365);
+    const cycleColor = dark ? cycleTheme.dark : cycleTheme.light;
 
-    let bodyBlocks = [];
-    let bodyHeight = 0;
+    const days = Math.max(0, Math.round(m.daysRemaining || 0));
+    const percent = days > 0 ? Math.max(1, Math.round(m.progress || 0)) : 0;
+    const clampedPercent = Math.min(100, percent);
+    const barX = 556 + Math.min(String(days).length, 4) * 10;
+    const trackWidth = Math.max(56, 696 - barX);
+    const barWidth = (trackWidth * clampedPercent) / 100;
 
-    if (!isMulti) {
-        const badgeRows = showSpecs ? layoutBadgeRows(primary.badges, X_L, INNER_W, 11) : [];
-        const hDetails = showDetails ? 104 : 0;
-        const hBadges = badgeRows.length > 0 ? 12 + badgeRows.length * 22 + (badgeRows.length - 1) * 6 : 0;
-        bodyHeight = hDetails + hBadges;
-        bodyBlocks = { badgeRows, hDetails, hBadges };
-    } else {
-        const visibleCount = active.length <= 5 ? active.length : 4;
-        const hasOverflowRow = active.length > 5;
-        const rowsCount = visibleCount + (hasOverflowRow ? 1 : 0);
-        const creditRow = portfolio.creditSettle > 0 ? 1 : 0;
-        bodyHeight = (showDetails ? (rowsCount * 44 + creditRow * 28 + 10) : (creditRow * 28 + 8));
-        bodyBlocks = { visibleCount, hasOverflowRow, creditRow };
+    const amount = Number(portfolio.totalValue || 0).toFixed(2);
+    const amountSize = fitFontSize(`${settleSym} ${amount}`, 68, 304);
+
+    const hasQuote = Boolean(portfolio.hasAsk) && (Math.abs(portfolio.askDelta || 0) >= 0.005 || Math.abs((portfolio.askPrice || 0) - (portfolio.totalValue || 0)) >= 0.005);
+    const premiumNum = Number(portfolio.askDelta || 0);
+    const saleNum = Number(portfolio.askPrice || portfolio.totalValue || 0);
+    const hasFeeNote = hasQuote && (portfolio.pushSettle > 0 || portfolio.escrowSettle > 0);
+
+    const priceDisplay = m.hasDiffRenewal
+        ? `${origSym} ${m.buyOrig}→${m.renewOrig}`
+        : `${origSym} ${m.buyOrig}`;
+    const converted = `≈ ${Number(m.buySettle || 0).toFixed(2)}${portfolio.settleCurrency === 'CNY' ? '元' : ` ${portfolio.settleCurrency}`}`;
+    const priceSize = fitFontSize(`${priceDisplay} ${converted}`, 20, 206);
+
+    const rateVal = Number(m.exactExchangeRate || 1).toFixed(4);
+    const equivalent = m.currency !== portfolio.settleCurrency
+        ? `≈ ${Number(m.remainingOrig || 0).toFixed(2)} ${m.currency}${portfolio.creditSettle > 0 ? ` · 含余额 ${settleSym}${portfolio.creditSettle.toFixed(2)}` : ''}`
+        : `日均 ${settleSym}${Number(m.dailySettle || 0).toFixed(2)} / 天${portfolio.creditSettle > 0 ? ` · 含余额 ${settleSym}${portfolio.creditSettle.toFixed(2)}` : ''}`;
+
+    const steps = animated ? Math.min(percent, 40) : 0;
+    const frames = Array.from({ length: steps }, (_, i) =>
+        `<text y="${(i - steps) * 20}">${Math.round((percent * i) / steps)}%</text>`
+    ).join('');
+
+    const titleText = m.name ? truncateByPx(`🐔 ${m.name}`, 360, 24) : '🐔 VPS 剩余价值';
+    const titleFontSize = m.name ? 23 : 27;
+    const titleWidth = Math.ceil(estimateTextWidth(titleText, titleFontSize));
+    const headerPills = showSpecs && m.badges?.length
+        ? renderHeaderPills(p, m.badges, 28 + titleWidth + 12, 598)
+        : '';
+
+    const quoteBox = (x, key, title, numberText, color) => `
+        ${renderLabel(icons, p, key, title, x, 286, 15)}
+        <rect x="${x}" y="296" width="148" height="36" rx="7" fill="#ffffff" fill-opacity="${dark ? '.05' : '.62'}" stroke="${color}" stroke-opacity=".3"/>
+        <text x="${x + 11}" y="320" font-weight="700" font-size="${fitFontSize(numberText, 17, 112)}" fill="${color}"><tspan fill="${p.soft}" font-size="12">${escapeXml(settleSym)} </tspan><tspan dx="2">${escapeXml(numberText)}</tspan></text>`;
+
+    const dueFormatted = String(m.dueDate || portfolio.tradeDate || '').replaceAll('-', '/');
+    const tradeFormatted = String(portfolio.tradeDate || '').replaceAll('-', '/');
+    const premiumColor = premiumNum > 0.005 ? p.green : premiumNum < -0.005 ? p.red : p.muted;
+    const premiumStr = `${premiumNum > 0.005 ? '+' : ''}${premiumNum.toFixed(2)}`;
+
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" font-family="system-ui, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, Noto Sans, sans-serif" font-size="16" font-weight="500" fill="${p.ink}">
+    <title>${escapeXml(`${m.name || 'VPS 剩余价值'} ${settleSym}${amount}，剩余 ${days} 天`)}</title>
+    ${renderBaseDefs({ p, cardH, barWidth, animated, steps })}
+    <rect width="${W}" height="${H}" fill="url(#paper)"/>
+    <rect width="${W}" height="${H}" fill="url(#grid)"/>
+    <text x="28" y="44" font-size="${titleFontSize}" font-weight="700" fill="${p.titleInk}">${escapeXml(titleText)}</text>
+    ${headerPills}
+    ${renderRightStatus(p, dailyAutoUpdate, 'VPS-JSQ')}
+    <rect x="20" y="64" width="664" height="${cardH}" rx="20" fill="${p.cardFill}" filter="url(#shadow)"/>
+    <g clip-path="url(#card)">
+        <rect x="20" y="64" width="284" height="${cardH}" fill="${p.panel}"/>
+        <path d="M304 64V360M48 174H276" stroke="${p.line}"/>
+    </g>
+    <rect x="20" y="64" width="664" height="${cardH}" rx="20" fill="none" stroke="#ffffff" stroke-opacity="${dark ? '.1' : '.9'}"/>
+    <rect x="44" y="64" width="616" height="1" fill="url(#topline)"/>
+
+    ${renderLabel(icons, p, 'renewal', m.hasDiffRenewal ? '首购 → 续费' : '续费', 48, 105)}
+    ${renderFieldBox(p, 48, 116, 228, 40)}
+    <text x="60" y="${136 + Math.round(priceSize * 0.35)}" font-size="${priceSize}" font-weight="600"><tspan fill="${p.soft}" font-size="${Math.min(16, priceSize)}" font-weight="500">${escapeXml(origSym)} </tspan>${escapeXml(m.hasDiffRenewal ? `${m.buyOrig}→${m.renewOrig}` : String(m.buyOrig))}<tspan dx="6" fill="${p.muted}" font-size="${fitFontSize(converted, 12.5, 92)}" font-weight="500">${escapeXml(converted)}</tspan></text>
+
+    ${renderLabel(icons, p, 'cycle', '付款周期', 48, 205, 13)}
+    ${renderLabel(icons, p, 'rate', m.currency === portfolio.settleCurrency ? `结算 · ${portfolio.settleCurrency}` : `汇率 · ${m.currency}`, 172, 205, 16)}
+    <rect x="54" y="217" width="66" height="25" rx="6" fill="${cycleColor}" fill-opacity=".11" stroke="${cycleColor}" stroke-opacity=".55"/>
+    <text x="87" y="235" text-anchor="middle" font-size="13.5" font-weight="700" fill="${cycleColor}">${escapeXml(m.cycleLabel || cycleTheme.name)}</text>
+    <text x="179" y="235" text-anchor="middle" font-weight="400" fill="${p.soft}">${escapeXml(settleSym)}</text>
+    <text x="191" y="235" font-size="${fitFontSize(rateVal, 16, 84)}" font-weight="700" fill="${p.amber}">${escapeXml(rateVal)}</text>
+    <path d="M172 242.5H276" stroke="${dark ? '#52525b' : '#94a3b8'}"/>
+
+    ${renderLabel(icons, p, 'due', '到期日期', 48, 288, 13)}
+    ${renderLabel(icons, p, 'trade', '交易日期', 172, 288, 13)}
+    ${renderFieldBox(p, 48, 298, 104, 36)}
+    ${renderFieldBox(p, 172, 298, 104, 36)}
+    <text x="100" y="321" text-anchor="middle" font-size="14">${escapeXml(dueFormatted)}</text>
+    <text x="224" y="321" text-anchor="middle" font-size="14">${escapeXml(tradeFormatted)}</text>
+
+    <g transform="translate(-96 ${hasQuote ? 0 : 39})">
+        ${renderLabel(icons, p, 'value', portfolio.settleCurrency === 'CNY' ? '剩余价值' : `剩余价值 (${portfolio.settleCurrency})`, portfolio.settleCurrency === 'CNY' ? 677 : 640, 105, 16)}
+        <g filter="${dark ? 'url(#glow)' : 'none'}">
+            <text id="amount" x="748" y="175" text-anchor="end" font-weight="700" font-size="${amountSize}" fill="${dark ? 'url(#gold)' : p.amber}"><tspan fill="${p.muted}" font-size="${Math.min(29, amountSize)}" font-weight="300">${escapeXml(settleSym)} </tspan>${escapeXml(amount)}</text>
+        </g>
+        ${animated ? `<g clip-path="url(#digits)"><g transform="translate(432 110) skewX(-18)"><rect class="shine" width="80" height="74" fill="url(#glint)" opacity="0"/></g></g>` : ''}
+        <text x="748" y="202" text-anchor="end" font-weight="700" font-size="${fitFontSize(equivalent, 13, 316)}" fill="${p.muted}">${escapeXml(equivalent)}</text>
+        <path d="M432 221H748" stroke="${p.line}"/>
+        ${renderLabel(icons, p, 'days', '剩余天数', 432, 251, 16)}
+        <text x="512" y="251" font-size="${fitFontSize(String(days), 15, 41)}" font-weight="600" fill="${p.soft}">${escapeXml(String(days))}<tspan dx="4" font-size="10" font-weight="700">DAYS</tspan></text>
+        <g transform="translate(${barX} 243)">
+            <rect width="${trackWidth}" height="6" rx="3" fill="${p.line}"/>
+            <g class="fill" clip-path="url(#filled)">
+                <rect width="${barWidth}" height="6" rx="3" fill="url(#progress)"/>
+                ${animated ? '<rect class="bar-light" width="50" height="6" fill="url(#glint)" opacity="0"/>' : ''}
+            </g>
+        </g>
+        <svg x="698" y="236" width="52" height="20" viewBox="-50 -15 52 20" overflow="hidden" font-size="${fitFontSize(`${percent}%`, 13, 42)}" text-anchor="end" font-weight="700" fill="${p.amber}">
+            <g class="count">${frames}<text>${percent}%</text></g>
+        </svg>
+        ${hasQuote ? quoteBox(432, 'premium', premiumNum < -0.005 ? '折价' : '溢价', premiumStr, premiumColor) + quoteBox(600, 'sale', '总价', saleNum.toFixed(2), p.violet) : ''}
+        ${hasFeeNote ? `<text x="748" y="349" text-anchor="end" font-size="11" font-weight="600" fill="${p.muted}">${escapeXml(`买家实付 ${settleSym}${portfolio.buyerTotal.toFixed(2)} · 卖家实收 ${settleSym}${portfolio.sellerNet.toFixed(2)}`)}</text>` : ''}
+    </g>
+</svg>`;
+}
+
+function renderMultiMachineSvg(portfolio, { p, icons, animated, showSpecs, dailyAutoUpdate }) {
+    const W = 704;
+    const active = portfolio.activeMachines || [];
+    const visibleCount = active.length <= 5 ? active.length : 4;
+    const hasOverflow = active.length > 5;
+    const rowCount = visibleCount + (hasOverflow ? 1 : 0);
+    const cardH = Math.max(296, 86 + rowCount * 48 + (portfolio.creditSettle > 0 ? 24 : 0));
+    const H = cardH + 84;
+
+    const settleSym = portfolio.settleSymbol || '¥';
+    const amount = Number(portfolio.totalValue || 0).toFixed(2);
+    const amountSize = fitFontSize(`${settleSym} ${amount}`, 62, 290);
+    const hasQuote = Boolean(portfolio.hasAsk) && Math.abs(portfolio.askDelta || 0) >= 0.005;
+    const premiumNum = Number(portfolio.askDelta || 0);
+    const saleNum = Number(portfolio.askPrice || portfolio.totalValue || 0);
+    const premiumColor = premiumNum > 0.005 ? p.green : premiumNum < -0.005 ? p.red : p.muted;
+
+    const rows = [];
+    let ry = 122;
+    active.slice(0, visibleCount).forEach((m, idx) => {
+        const name = truncateByPx(m.name || `服务器 #${idx + 1}`, 160, 13);
+        const specTxt = showSpecs && m.badges?.length ? ` · ${m.badges[0]}` : '';
+        const sub = truncateByPx(`${m.cycleLabel} · ${m.isExpired ? '已到期' : `${m.daysRemaining}天`}${specTxt}`, 175, 11);
+        const barW = 72;
+        const fillW = Math.round((barW * Math.min(100, Math.max(0, m.visualProgress || 0))) / 100);
+        rows.push(
+            `<rect x="40" y="${ry - 16}" width="268" height="38" rx="8" fill="${p.fieldFill}" fill-opacity="${p.fieldOpacity}" stroke="${p.fieldStroke}" stroke-opacity="${p.dark ? '0.65' : '0.3'}"/>`,
+            `<text x="52" y="${ry}" font-size="13" font-weight="700" fill="${p.ink}">${escapeXml(name)}</text>`,
+            `<text x="296" y="${ry}" text-anchor="end" font-size="13" font-weight="700" fill="${p.amber}">${escapeXml(`${settleSym}${m.remainingSettle.toFixed(2)}`)}</text>`,
+            `<text x="52" y="${ry + 15}" font-size="10.5" fill="${p.muted}">${escapeXml(sub)}</text>`,
+            `<rect x="${296 - barW}" y="${ry + 9}" width="${barW}" height="4" rx="2" fill="${p.line}"/>`,
+            fillW > 0 ? `<rect x="${296 - barW}" y="${ry + 9}" width="${fillW}" height="4" rx="2" fill="url(#progress)"/>` : ''
+        );
+        ry += 46;
+    });
+
+    if (hasOverflow) {
+        const rest = active.slice(visibleCount);
+        const restSum = rest.reduce((sum, item) => sum + item.remainingSettle, 0);
+        rows.push(
+            `<text x="52" y="${ry + 2}" font-size="12" font-weight="600" fill="${p.muted}">${escapeXml(`+ 其余 ${rest.length} 台服务器`)}</text>`,
+            `<text x="296" y="${ry + 2}" text-anchor="end" font-size="13" font-weight="700" fill="${p.amber}">${escapeXml(`${settleSym}${restSum.toFixed(2)}`)}</text>`
+        );
+        ry += 34;
     }
 
-    const hasFeeSummaryRow = portfolio.hasAsk && (portfolio.pushSettle > 0 || portfolio.escrowSettle > 0);
-    const hSettle = portfolio.hasAsk ? (hasFeeSummaryRow ? 132 : 108) : 0;
-    const hFooter = showRates ? (theme.sawtooth ? 50 : 42) : (theme.sawtooth ? 22 : 18);
-    const H = 48 + hTop + hHeader + hHero + bodyHeight + hSettle + hFooter;
-
-    const shell = renderCardShell({ W, H, theme, uid });
-    const parts = [];
-
-    let curY = shell.cardY + hTop;
-
-    // Header title row
-    if (theme.id === 'poster') {
-        const posterTitle = isMulti ? `VPS 打包估值 (${active.length}台)` : (primary.name || 'VPS 剩余价值');
-        parts.push(`<text x="${X_L - 8}" y="${shell.cardY + 21}" class="sans" font-size="12" font-weight="800" fill="#FFFFFF">${escapeXml(truncateByPx(posterTitle, 250, 12))}</text>`);
-        parts.push(`<text x="${X_R + 8}" y="${shell.cardY + 21}" text-anchor="end" class="mono" font-size="11" font-weight="700" fill="#FACC15">${escapeXml(portfolio.tradeDate)}</text>`);
-    } else if (theme.id !== 'terminal') {
-        const titleText = isMulti ? `VPS 打包 (${active.length} 台)` : (primary.name || 'VPS 剩余价值');
-        parts.push(`<text x="${X_L}" y="${curY + 4}" class="sans" font-size="13" font-weight="700" fill="${theme.textPrimary}">${escapeXml(truncateByPx(titleText, 240, 13))}</text>`);
-        parts.push(`<circle cx="${X_R - 78}" cy="${curY}" r="3" fill="${theme.topAccent}"/>`);
-        parts.push(`<text x="${X_R}" y="${curY + 4}" text-anchor="end" class="mono" font-size="11" font-weight="600" fill="${theme.textMuted}">${escapeXml(portfolio.tradeDate)}</text>`);
-    } else {
-        const titleText = isMulti ? `bundle[${active.length}]` : (primary.name || 'vps-valuation');
-        parts.push(`<text x="${X_L}" y="${curY + 6}" class="mono" font-size="12.5" font-weight="700" fill="${theme.amountSubColor}">$ ${escapeXml(truncateByPx(titleText, 250, 12.5))}</text>`);
-        parts.push(`<text x="${X_R}" y="${curY + 6}" text-anchor="end" class="mono" font-size="11" fill="${theme.textMuted}">${escapeXml(portfolio.tradeDate)}</text>`);
+    if (portfolio.creditSettle > 0) {
+        rows.push(
+            `<text x="52" y="${ry + 2}" font-size="11.5" fill="${p.muted}">附带余额</text>`,
+            `<text x="296" y="${ry + 2}" text-anchor="end" font-size="12" font-weight="700" fill="${p.ink}">${escapeXml(`${settleSym}${portfolio.creditSettle.toFixed(2)}`)}</text>`
+        );
     }
 
-    curY += hHeader;
+    const quoteBox = (x, key, title, valStr, color) => `
+        ${renderLabel(icons, p, key, title, x, 270, 15)}
+        <rect x="${x}" y="280" width="142" height="36" rx="7" fill="#ffffff" fill-opacity="${p.dark ? '.05' : '.62'}" stroke="${color}" stroke-opacity=".3"/>
+        <text x="${x + 10}" y="304" font-weight="700" font-size="${fitFontSize(valStr, 16, 108)}" fill="${color}"><tspan fill="${p.soft}" font-size="12">${escapeXml(settleSym)} </tspan><tspan dx="2">${escapeXml(valStr)}</tspan></text>`;
 
-    // Hero Valuation Block
-    const totalStr = portfolio.totalValue.toFixed(2);
-    const [intPart, decPart] = totalStr.split('.');
-    const symW = Math.ceil(estimateTextWidth(sym, 20));
-    const intW = Math.ceil(estimateTextWidth(intPart, 38));
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" font-family="system-ui, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, Noto Sans, sans-serif" font-size="16" font-weight="500" fill="${p.ink}">
+    <title>${escapeXml(`VPS 打包估值 (${active.length} 台) ${settleSym}${amount}`)}</title>
+    ${renderBaseDefs({ p, cardH, barWidth: 100, animated, steps: 0 })}
+    <rect width="${W}" height="${H}" fill="url(#paper)"/>
+    <rect width="${W}" height="${H}" fill="url(#grid)"/>
+    <text x="28" y="44" font-size="25" font-weight="700" fill="${p.titleInk}">${escapeXml(`🐔 VPS 打包估值 · ${active.length} 台`)}</text>
+    ${renderRightStatus(p, dailyAutoUpdate, portfolio.tradeDate)}
+    <rect x="20" y="64" width="664" height="${cardH}" rx="20" fill="${p.cardFill}" filter="url(#shadow)"/>
+    <g clip-path="url(#card)">
+        <rect x="20" y="64" width="308" height="${cardH}" fill="${p.panel}"/>
+        <path d="M328 64V${64 + cardH}" stroke="${p.line}"/>
+    </g>
+    <rect x="20" y="64" width="664" height="${cardH}" rx="20" fill="none" stroke="#ffffff" stroke-opacity="${p.dark ? '.1' : '.9'}"/>
+    <rect x="44" y="64" width="616" height="1" fill="url(#topline)"/>
 
-    if (theme.highlightBg) {
-        parts.push(`<rect x="${X_L - 4}" y="${curY + 2}" width="${symW + intW + 52}" height="42" fill="${theme.highlightBg}"/>`);
-    }
+    ${renderLabel(icons, p, 'bundle', `资产清单 (${active.length})`, 40, 96, 14)}
+    ${rows.join('')}
 
-    parts.push(`<text x="${X_L}" y="${curY + 36}" class="mono" font-size="20" font-weight="700" fill="${theme.amountSubColor}">${escapeXml(sym)}</text>`);
-    parts.push(`<text x="${X_L + symW + 2}" y="${curY + 38}" class="mono" font-size="38" font-weight="800" fill="${theme.amountColor}">${escapeXml(intPart)}</text>`);
-    parts.push(`<text x="${X_L + symW + intW + 4}" y="${curY + 38}" class="mono" font-size="22" font-weight="700" fill="${theme.amountSubColor}">.${escapeXml(decPart)}</text>`);
-
-    if (!isMulti) {
-        const ringColor = primary.isExpired
-            ? theme.stampPremium
-            : primary.progress <= 15
-                ? theme.ringWarn
-                : theme.ringActive;
-        parts.push(renderProgressRingSvg(X_R - 34, curY + 26, primary.visualProgress, ringColor, theme.trackColor, theme.textPrimary, primary.isExpired));
-
-        const origSub = showOriginalPrice && primary.currency !== portfolio.settleCurrency
-            ? ` · 原币 ${formatMoney(primary.remainingOrig, primary.currency)}`
-            : '';
-        const heroSub = `占总价 ${primary.progress.toFixed(1)}%${origSub} · 日均 ${sym}${primary.dailySettle.toFixed(2)}`;
-        parts.push(`<text x="${X_L}" y="${curY + 62}" class="mono" font-size="11" fill="${theme.textSecondary}">${escapeXml(truncateByPx(heroSub, 290, 11))}</text>`);
-
-        // Left remaining / Right used dual-color bar
-        const barY = curY + 82;
-        const barW = INNER_W;
-        const remW = Math.max(0, Math.round((barW * primary.visualProgress) / 100));
-        parts.push(`<rect x="${X_L}" y="${barY}" width="${barW}" height="7" rx="3.5" fill="${theme.trackColor}"/>`);
-        if (remW > 0) {
-            parts.push(`<rect x="${X_L}" y="${barY}" width="${remW}" height="7" rx="3.5" fill="url(#pbar_${uid})"/>`);
-        }
-
-        const remLabel = primary.isExpired
-            ? '已到期'
-            : (primary.useExactTime && primary.hoursRemaining > 0
-                ? `剩余 ${primary.daysRemaining} 天 ${primary.hoursRemaining} 小时`
-                : `剩余 ${primary.daysRemaining} 天`);
-        const usedLabel = `已用 ${primary.usedDays} / ${primary.baseDays} 天`;
-        parts.push(`<text x="${X_L}" y="${barY + 22}" class="mono" font-size="10.5" font-weight="700" fill="${primary.isExpired ? theme.stampPremium : theme.ringActive}">${escapeXml(remLabel)}</text>`);
-        parts.push(`<text x="${X_R}" y="${barY + 22}" text-anchor="end" class="mono" font-size="10.5" fill="${theme.textMuted}">${escapeXml(usedLabel)}</text>`);
-    } else {
-        const creditTag = portfolio.creditSettle > 0 ? ` · 余额 ${sym}${portfolio.creditSettle.toFixed(2)}` : '';
-        const multiSub = `共 ${active.length} 台 · 原价合计 ${sym}${portfolio.totalBuySettle.toFixed(2)} · 日均 ${sym}${portfolio.totalDailySettle.toFixed(2)}${creditTag}`;
-        parts.push(`<text x="${X_L}" y="${curY + 64}" class="mono" font-size="11" fill="${theme.textSecondary}">${escapeXml(truncateByPx(multiSub, INNER_W, 11))}</text>`);
-    }
-
-    curY += hHero;
-
-    // Divider before body
-    if (bodyHeight > 0) {
-        parts.push(`<line x1="${X_L}" y1="${curY}" x2="${X_R}" y2="${curY}" stroke="${theme.dividerColor}" stroke-width="1" stroke-dasharray="4 3"/>`);
-    }
-
-    if (!isMulti) {
-        if (showDetails) {
-            const detailY = curY + 22;
-            const origText = showOriginalPrice
-                ? (primary.hasDiffRenewal
-                    ? `首购 ${formatMoney(primary.buyOrig, primary.currency)} · 续费 ${formatMoney(primary.renewOrig, primary.currency)}/${primary.cycleLabel}`
-                    : `${formatMoney(primary.buyOrig, primary.currency)} / ${primary.cycleLabel} (≈ ${sym}${primary.buySettle.toFixed(2)})`)
-                : `${primary.cycleLabel} (≈ ${sym}${primary.buySettle.toFixed(2)})`;
-            const dueText = primary.useExactTime ? `${primary.dueDate} ${primary.dueTime}` : primary.dueDate;
-            const rows = [
-                { k: primary.hasDiffRenewal ? '价格规格' : '周期原价', v: origText, warn: primary.hasDiffRenewal && primary.renewOrig > primary.buyOrig },
-                { k: '到期时间', v: dueText },
-                { k: '日均成本', v: `${sym}${primary.dailySettle.toFixed(2)} / 天` },
-                { k: '时长进度', v: `${primary.daysRemaining} / ${primary.baseDays} 天 (${primary.progress.toFixed(1)}%)` }
-            ];
-            rows.forEach((r, idx) => {
-                const ry = detailY + idx * 23;
-                parts.push(`<text x="${X_L}" y="${ry}" class="sans" font-size="11.5" fill="${theme.textSecondary}">${escapeXml(r.k)}</text>`);
-                parts.push(`<text x="${X_R}" y="${ry}" text-anchor="end" class="mono" font-size="11.5" font-weight="600" fill="${r.warn ? theme.ringWarn : theme.textPrimary}">${escapeXml(truncateByPx(r.v, 280, 11.5))}</text>`);
-            });
-            curY += 104;
-        }
-
-        if (bodyBlocks.badgeRows.length > 0) {
-            let py = curY + 6;
-            let pillIdx = 0;
-            bodyBlocks.badgeRows.forEach((row) => {
-                row.forEach((pill) => {
-                    const bg = pillIdx === 0 && theme.firstPillBg ? theme.firstPillBg : theme.pillBg;
-                    const fg = pillIdx === 0 && theme.firstPillText ? theme.firstPillText : theme.pillText;
-                    const rx = theme.cardRadius === 0 && theme.id === 'poster' ? 0 : 6;
-                    parts.push(`<rect x="${pill.x}" y="${py}" width="${pill.w}" height="22" rx="${rx}" fill="${bg}" stroke="${theme.pillBorder}" stroke-width="1"/>`);
-                    parts.push(`<text x="${pill.x + 8}" y="${py + 15}" class="mono" font-size="10.5" font-weight="600" fill="${fg}">${escapeXml(pill.text)}</text>`);
-                    pillIdx += 1;
-                });
-                py += 28;
-            });
-            curY += bodyBlocks.hBadges;
-        }
-    } else {
-        if (showDetails) {
-            let rowY = curY + 18;
-            const list = active.slice(0, bodyBlocks.visibleCount);
-            list.forEach((m, idx) => {
-                const label = m.name || `#${idx + 1}`;
-                const badgeSlice = showSpecs && m.badges.length > 0 ? ` · ${m.badges.slice(0, 2).join('/')}` : '';
-                const sub = `${m.cycleLabel} · ${m.dueDate} (${m.isExpired ? '到期' : `${m.daysRemaining}天`})${badgeSlice}`;
-                parts.push(`<text x="${X_L}" y="${rowY}" class="sans" font-size="12" font-weight="700" fill="${theme.textPrimary}">${escapeXml(truncateByPx(label, 230, 12))}</text>`);
-                parts.push(`<text x="${X_R}" y="${rowY}" text-anchor="end" class="mono" font-size="12.5" font-weight="700" fill="${theme.amountColor}">${escapeXml(`${sym}${m.remainingSettle.toFixed(2)}`)}</text>`);
-                parts.push(`<text x="${X_L}" y="${rowY + 15}" class="mono" font-size="10" fill="${theme.textMuted}">${escapeXml(truncateByPx(sub, 270, 10))}</text>`);
-                const barW = 76;
-                const fillW = Math.round((barW * m.visualProgress) / 100);
-                parts.push(`<rect x="${X_R - barW}" y="${rowY + 9}" width="${barW}" height="4" rx="2" fill="${theme.trackColor}"/>`);
-                if (fillW > 0) {
-                    parts.push(`<rect x="${X_R - barW}" y="${rowY + 9}" width="${fillW}" height="4" rx="2" fill="url(#pbar_${uid})"/>`);
-                }
-                rowY += 44;
-            });
-
-            if (bodyBlocks.hasOverflowRow) {
-                const rest = active.slice(bodyBlocks.visibleCount);
-                const restSum = rest.reduce((s, item) => s + item.remainingSettle, 0);
-                parts.push(`<text x="${X_L}" y="${rowY + 4}" class="sans" font-size="11.5" fill="${theme.textSecondary}">${escapeXml(`+ 其余 ${rest.length} 台服务器`)}</text>`);
-                parts.push(`<text x="${X_R}" y="${rowY + 4}" text-anchor="end" class="mono" font-size="12" font-weight="700" fill="${theme.amountColor}">${escapeXml(`${sym}${restSum.toFixed(2)}`)}</text>`);
-                rowY += 44;
-            }
-            if (bodyBlocks.creditRow) {
-                parts.push(`<text x="${X_L}" y="${rowY + 2}" class="sans" font-size="11.5" fill="${theme.textSecondary}">附带余额</text>`);
-                parts.push(`<text x="${X_R}" y="${rowY + 2}" text-anchor="end" class="mono" font-size="11.5" font-weight="700" fill="${theme.textPrimary}">${escapeXml(`${sym}${portfolio.creditSettle.toFixed(2)}`)}</text>`);
-            }
-        }
-        curY += bodyHeight;
-    }
-
-    // Settlement + Stamp section
-    if (portfolio.hasAsk) {
-        const settleTop = curY;
-        parts.push(`<line x1="${X_L}" y1="${settleTop}" x2="${X_R}" y2="${settleTop}" stroke="${theme.dividerColor}" stroke-width="1" stroke-dasharray="4 3"/>`);
-        if (!theme.sawtooth && !theme.hardShadow) {
-            parts.push(`<circle cx="${shell.cardX}" cy="${settleTop}" r="7" fill="${theme.canvasBg}"/>`);
-            parts.push(`<circle cx="${shell.cardX + shell.cardW}" cy="${settleTop}" r="7" fill="${theme.canvasBg}"/>`);
-        }
-
-        const deltaSign = portfolio.askDelta >= 0.01 ? '+' : portfolio.askDelta <= -0.01 ? '-' : '';
-        const deltaColor = portfolio.askDelta >= 0.01
-            ? theme.stampPremium
-            : portfolio.askDelta <= -0.01
-                ? theme.stampDiscount
-                : theme.stampPar;
-        const pctPart = portfolio.askPremiumPct !== null
-            ? ` (${portfolio.askDelta >= 0.01 ? '+' : ''}${portfolio.askPremiumPct.toFixed(1)}%)`
-            : '';
-
-        const settleRows = [
-            { k: '明盘售价', v: `${sym}${portfolio.askPrice.toFixed(2)}`, c: theme.textPrimary, bold: true },
-            { k: '剩余价值', v: `${sym}${portfolio.totalValue.toFixed(2)}`, c: theme.textSecondary, bold: false },
-            { k: portfolio.askDelta >= 0.01 ? '溢价' : portfolio.askDelta <= -0.01 ? '折价' : '平价', v: `${deltaSign}${sym}${Math.abs(portfolio.askDelta).toFixed(2)}${pctPart}`, c: deltaColor, bold: true }
-        ];
-        if (portfolio.hasAnyFees && (portfolio.pushSettle > 0 || portfolio.escrowSettle > 0)) {
-            settleRows.push({
-                k: '实付/实收',
-                v: `买 ${sym}${portfolio.buyerTotal.toFixed(2)} · 卖 ${sym}${portfolio.sellerNet.toFixed(2)}`,
-                c: theme.textPrimary,
-                bold: false
-            });
-        }
-
-        settleRows.forEach((sr, idx) => {
-            const ry = settleTop + 26 + idx * 24;
-            parts.push(`<text x="${X_L}" y="${ry}" class="sans" font-size="11.5" fill="${theme.textSecondary}">${escapeXml(sr.k)}</text>`);
-            parts.push(`<text x="${X_R}" y="${ry}" text-anchor="end" class="mono" font-size="12" font-weight="${sr.bold ? '700' : '600'}" fill="${sr.c}">${escapeXml(sr.v)}</text>`);
-        });
-
-        // Tilted circular stamp strictly placed inside center blank corridor (cx=196)
-        parts.push(renderStampSvg(196, settleTop + 52, portfolio.tradeDate, portfolio.askDelta, portfolio.askPremiumPct, portfolio.totalValue, sym, theme));
-        curY += hSettle;
-    }
-
-    // Footer rate & date footnote (purely factual, zero marketing fluff)
-    if (showRates) {
-        const footY = curY + 23;
-        parts.push(`<line x1="${X_L}" y1="${curY}" x2="${X_R}" y2="${curY}" stroke="${theme.dividerColor}" stroke-width="1" stroke-opacity="0.5"/>`);
-        const foreign = [...new Set(active.map((m) => m.currency).filter((c) => c !== portfolio.settleCurrency))];
-        const rateTxt = foreign.length > 0
-            ? foreign.slice(0, 2).map((c) => {
-                const m = active.find((x) => x.currency === c);
-                return `${c}/${portfolio.settleCurrency} ${m ? m.exactExchangeRate.toFixed(4) : ''}`;
-            }).join(' · ')
-            : `${portfolio.settleCurrency} 结算`;
-        const leftNote = dailyAutoUpdate ? `${rateTxt} · 每日更新` : rateTxt;
-        parts.push(`<text x="${X_L}" y="${footY}" class="mono" font-size="10" fill="${theme.textMuted}">${escapeXml(truncateByPx(leftNote, 260, 10))}</text>`);
-        parts.push(`<text x="${X_R}" y="${footY}" text-anchor="end" class="mono" font-size="10" fill="${theme.textMuted}">${escapeXml(portfolio.tradeDate)}</text>`);
-    }
-
-    return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><defs>${shell.defs}</defs>${shell.bg}${parts.join('')}</svg>`;
+    <g transform="translate(0 ${Math.round((cardH - 296) / 2) + (hasQuote ? 0 : 28)})">
+        ${renderLabel(icons, p, 'value', '打包剩余价值', 562, 114, 16)}
+        <g filter="${p.dark ? 'url(#glow)' : 'none'}">
+            <text id="amount" x="656" y="180" text-anchor="end" font-weight="700" font-size="${amountSize}" fill="${p.dark ? 'url(#gold)' : p.amber}"><tspan fill="${p.muted}" font-size="${Math.min(28, amountSize)}" font-weight="300">${escapeXml(settleSym)} </tspan>${escapeXml(amount)}</text>
+        </g>
+        ${animated ? `<g clip-path="url(#digits)"><g transform="translate(356 116) skewX(-18)"><rect class="shine" width="80" height="72" fill="url(#glint)" opacity="0"/></g></g>` : ''}
+        <text x="656" y="206" text-anchor="end" font-size="12.5" font-weight="600" fill="${p.muted}">${escapeXml(`原价合计 ${settleSym}${portfolio.totalBuySettle.toFixed(2)} · 日均 ${settleSym}${portfolio.totalDailySettle.toFixed(2)}`)}</text>
+        <path d="M356 226H656" stroke="${p.line}"/>
+        <text x="356" y="248" font-size="12" fill="${p.muted}">交易日期</text>
+        <text x="656" y="248" text-anchor="end" font-size="12.5" font-weight="600" fill="${p.ink}">${escapeXml(String(portfolio.tradeDate || '').replaceAll('-', '/'))}</text>
+        ${hasQuote ? quoteBox(356, 'premium', premiumNum < -0.005 ? '折价' : '溢价', `${premiumNum > 0.005 ? '+' : ''}${premiumNum.toFixed(2)}`, premiumColor) + quoteBox(514, 'sale', '总价', saleNum.toFixed(2), p.violet) : ''}
+    </g>
+</svg>`;
 }
 
 /**
- * Render pool splitting card SVG sharing the same 6 visual themes.
+ * Render pool splitting card SVG in the same 704px frosted-glass design language.
  */
 export function renderPoolCardSvg(poolResult, options = {}) {
-    const theme = resolveCardTheme(options.theme);
-    const uid = `pool_${theme.id}`;
-    const W = 480;
-    const X_L = 52;
-    const X_R = 428;
-    const sym = poolResult.settleSymbol || '¥';
+    const { dark } = resolveCardTheme(options.theme);
+    const p = getPalette(dark);
+    const icons = buildIcons(p);
+    const animated = options.animated !== false;
 
+    const W = 704;
     const members = poolResult.members || [];
-    const visible = members.slice(0, 8);
-    const hasMore = members.length > 8;
-    const hTop = theme.id === 'terminal' ? 40 : theme.id === 'poster' ? 38 : theme.id === 'receipt' ? 24 : 28;
-    const hHeader = 22;
-    const hHero = 96;
-    const hRows = (visible.length + (hasMore ? 1 : 0)) * 28 + 18;
-    const hFooter = theme.sawtooth ? 50 : 42;
-    const H = 48 + hTop + hHeader + hHero + hRows + hFooter;
+    const visible = members.slice(0, 6);
+    const hasMore = members.length > 6;
+    const rowsCount = visible.length + (hasMore ? 1 : 0);
+    const cardH = Math.max(296, 86 + rowsCount * 38);
+    const H = cardH + 84;
 
-    const shell = renderCardShell({ W, H, theme, uid });
-    const parts = [];
-    let curY = shell.cardY + hTop;
+    const sym = poolResult.settleSymbol || '¥';
+    const totalStr = Number(poolResult.totalSettle || 0).toFixed(2);
+    const avgStr = members.length > 0 ? Number(members[0].amountSettle || 0).toFixed(2) : '0.00';
+    const heroStr = poolResult.method === 'equal' ? avgStr : totalStr;
+    const heroLabel = poolResult.method === 'equal' ? '人均应付' : '分摊总额';
+    const amountSize = fitFontSize(`${sym} ${heroStr}`, 62, 290);
 
-    const title = poolResult.benchmark === 'remaining' ? '拼车分摊 · 剩余价值' : `拼车分摊 · ${poolResult.cycleLabel}`;
-    if (theme.id === 'poster') {
-        parts.push(`<text x="${X_L - 8}" y="${shell.cardY + 21}" class="sans" font-size="12" font-weight="800" fill="#FFFFFF">${escapeXml(title)}</text>`);
-        parts.push(`<text x="${X_R + 8}" y="${shell.cardY + 21}" text-anchor="end" class="mono" font-size="11" font-weight="700" fill="#FACC15">${escapeXml(`${members.length} 人`)}</text>`);
-    } else if (theme.id !== 'terminal') {
-        parts.push(`<text x="${X_L}" y="${curY + 4}" class="sans" font-size="13" font-weight="700" fill="${theme.textPrimary}">${escapeXml(title)}</text>`);
-        parts.push(`<text x="${X_R}" y="${curY + 4}" text-anchor="end" class="mono" font-size="11" font-weight="600" fill="${theme.textMuted}">${escapeXml(`${members.length} 人`)}</text>`);
-    } else {
-        parts.push(`<text x="${X_L}" y="${curY + 6}" class="mono" font-size="12.5" font-weight="700" fill="${theme.amountSubColor}">$ pool-split</text>`);
-        parts.push(`<text x="${X_R}" y="${curY + 6}" text-anchor="end" class="mono" font-size="11" fill="${theme.textMuted}">${escapeXml(`${members.length} 人`)}</text>`);
-    }
-
-    curY += hHeader;
-    const totalStr = poolResult.totalSettle.toFixed(2);
-    const [intPart, decPart] = totalStr.split('.');
-    const symW = Math.ceil(estimateTextWidth(sym, 20));
-    const intW = Math.ceil(estimateTextWidth(intPart, 36));
-    parts.push(`<text x="${X_L}" y="${curY + 34}" class="mono" font-size="20" font-weight="700" fill="${theme.amountSubColor}">${escapeXml(sym)}</text>`);
-    parts.push(`<text x="${X_L + symW + 2}" y="${curY + 36}" class="mono" font-size="36" font-weight="800" fill="${theme.amountColor}">${escapeXml(intPart)}</text>`);
-    parts.push(`<text x="${X_L + symW + intW + 4}" y="${curY + 36}" class="mono" font-size="20" font-weight="700" fill="${theme.amountSubColor}">.${escapeXml(decPart)}</text>`);
-    parts.push(`<text x="${X_L}" y="${curY + 60}" class="mono" font-size="11" fill="${theme.textSecondary}">${escapeXml(`原币 ${formatMoney(poolResult.totalOrig, poolResult.currency)} · 结算 ${poolResult.settleCurrency}`)}</text>`);
-
-    curY += hHero;
-    parts.push(`<line x1="${X_L}" y1="${curY}" x2="${X_R}" y2="${curY}" stroke="${theme.dividerColor}" stroke-width="1" stroke-dasharray="4 3"/>`);
-
-    visible.forEach((m, idx) => {
-        const ry = curY + 22 + idx * 28;
-        const leftTxt = `${m.name} (${m.sharePct.toFixed(1)}%)`;
-        parts.push(`<text x="${X_L}" y="${ry}" class="sans" font-size="12" fill="${theme.textPrimary}">${escapeXml(truncateByPx(leftTxt, 230, 12))}</text>`);
-        parts.push(`<text x="${X_R}" y="${ry}" text-anchor="end" class="mono" font-size="12.5" font-weight="700" fill="${theme.amountColor}">${escapeXml(`${sym}${m.amountSettle.toFixed(2)}`)}</text>`);
+    const rows = [];
+    let ry = 122;
+    visible.forEach((m) => {
+        const label = truncateByPx(`${m.name} (${m.sharePct.toFixed(1)}%)`, 180, 12.5);
+        rows.push(
+            `<rect x="40" y="${ry - 15}" width="268" height="30" rx="7" fill="${p.fieldFill}" fill-opacity="${p.fieldOpacity}" stroke="${p.fieldStroke}" stroke-opacity="${p.dark ? '0.6' : '0.3'}"/>`,
+            `<text x="52" y="${ry + 4}" font-size="12.5" font-weight="600" fill="${p.ink}">${escapeXml(label)}</text>`,
+            `<text x="296" y="${ry + 4}" text-anchor="end" font-size="13" font-weight="700" fill="${p.amber}">${escapeXml(`${sym}${m.amountSettle.toFixed(2)}`)}</text>`
+        );
+        ry += 38;
     });
     if (hasMore) {
-        const ry = curY + 22 + visible.length * 28;
-        const restSum = members.slice(8).reduce((s, m) => s + m.amountSettle, 0);
-        parts.push(`<text x="${X_L}" y="${ry}" class="sans" font-size="11.5" fill="${theme.textSecondary}">${escapeXml(`+ 其余 ${members.length - 8} 位成员`)}</text>`);
-        parts.push(`<text x="${X_R}" y="${ry}" text-anchor="end" class="mono" font-size="12" font-weight="700" fill="${theme.amountColor}">${escapeXml(`${sym}${restSum.toFixed(2)}`)}</text>`);
+        const rest = members.slice(6);
+        const restSum = rest.reduce((s, m) => s + m.amountSettle, 0);
+        rows.push(
+            `<text x="52" y="${ry + 4}" font-size="12" fill="${p.muted}">${escapeXml(`+ 其余 ${rest.length} 位成员`)}</text>`,
+            `<text x="296" y="${ry + 4}" text-anchor="end" font-size="13" font-weight="700" fill="${p.amber}">${escapeXml(`${sym}${restSum.toFixed(2)}`)}</text>`
+        );
     }
 
-    curY += hRows;
-    parts.push(`<line x1="${X_L}" y1="${curY}" x2="${X_R}" y2="${curY}" stroke="${theme.dividerColor}" stroke-width="1" stroke-opacity="0.5"/>`);
-    parts.push(`<text x="${X_L}" y="${curY + 23}" class="mono" font-size="10" fill="${theme.textMuted}">${escapeXml(`${poolResult.currency}/${poolResult.settleCurrency}`)}</text>`);
-    parts.push(`<text x="${X_R}" y="${curY + 23}" text-anchor="end" class="mono" font-size="10" fill="${theme.textMuted}">${escapeXml(poolResult.tradeDate)}</text>`);
+    const title = poolResult.benchmark === 'remaining' ? '🐔 拼车分摊 · 剩余价值' : `🐔 拼车分摊 · ${poolResult.cycleLabel}`;
 
-    return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><defs>${shell.defs}</defs>${shell.bg}${parts.join('')}</svg>`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" font-family="system-ui, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, Noto Sans, sans-serif" font-size="16" font-weight="500" fill="${p.ink}">
+    <title>${escapeXml(`${title} ${sym}${totalStr}`)}</title>
+    ${renderBaseDefs({ p, cardH, barWidth: 100, animated, steps: 0 })}
+    <rect width="${W}" height="${H}" fill="url(#paper)"/>
+    <rect width="${W}" height="${H}" fill="url(#grid)"/>
+    <text x="28" y="44" font-size="25" font-weight="700" fill="${p.titleInk}">${escapeXml(title)}</text>
+    ${renderRightStatus(p, false, `${members.length} 人 · ${poolResult.tradeDate}`)}
+    <rect x="20" y="64" width="664" height="${cardH}" rx="20" fill="${p.cardFill}" filter="url(#shadow)"/>
+    <g clip-path="url(#card)">
+        <rect x="20" y="64" width="308" height="${cardH}" fill="${p.panel}"/>
+        <path d="M328 64V${64 + cardH}" stroke="${p.line}"/>
+    </g>
+    <rect x="20" y="64" width="664" height="${cardH}" rx="20" fill="none" stroke="#ffffff" stroke-opacity="${p.dark ? '.1' : '.9'}"/>
+    <rect x="44" y="64" width="616" height="1" fill="url(#topline)"/>
+
+    ${renderLabel(icons, p, 'users', `成员明细 (${members.length})`, 40, 96, 14)}
+    ${rows.join('')}
+
+    <g transform="translate(0 ${Math.round((cardH - 296) / 2) + 26})">
+        ${renderLabel(icons, p, 'value', heroLabel, 584, 114, 16)}
+        <g filter="${p.dark ? 'url(#glow)' : 'none'}">
+            <text id="amount" x="656" y="180" text-anchor="end" font-weight="700" font-size="${amountSize}" fill="${p.dark ? 'url(#gold)' : p.amber}"><tspan fill="${p.muted}" font-size="${Math.min(28, amountSize)}" font-weight="300">${escapeXml(sym)} </tspan>${escapeXml(heroStr)}</text>
+        </g>
+        ${animated ? `<g clip-path="url(#digits)"><g transform="translate(356 116) skewX(-18)"><rect class="shine" width="80" height="72" fill="url(#glint)" opacity="0"/></g></g>` : ''}
+        <text x="656" y="206" text-anchor="end" font-size="12.5" font-weight="600" fill="${p.muted}">${escapeXml(`总额 ${sym}${totalStr} · 原币 ${formatMoney(poolResult.totalOrig, poolResult.currency)}`)}</text>
+        <path d="M356 226H656" stroke="${p.line}"/>
+        <text x="356" y="250" font-size="12" fill="${p.muted}">结算币种</text>
+        <text x="656" y="250" text-anchor="end" font-size="12.5" font-weight="600" fill="${p.ink}">${escapeXml(`${poolResult.currency} → ${poolResult.settleCurrency}`)}</text>
+    </g>
+</svg>`;
 }

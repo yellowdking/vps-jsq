@@ -29,8 +29,42 @@ function devApiPlugin() {
     };
 }
 
+// 构建时将首屏入口 CSS 与 JS 内联进 index.html，减少往返请求实现首屏秒开
+function inlineEntryAssetsPlugin() {
+    return {
+        name: 'inline-entry-assets',
+        apply: 'build',
+        generateBundle: {
+            order: 'post',
+            handler(_, bundle) {
+                const page = bundle['index.html'];
+                if (!page || typeof page.source !== 'string') return;
+
+                let entryScripts = '';
+                page.source = page.source
+                    .replace(/<link rel="stylesheet"[^>]* href="\/(assets\/[^" ]+\.css)">/g, (tag, file) => {
+                        const cssAsset = bundle[file];
+                        if (!cssAsset) return tag;
+                        const css = String(cssAsset.source);
+                        delete bundle[file];
+                        return `<style>${css.replace(/<\/style/gi, '<\\/style')}</style>`;
+                    })
+                    .replace(/<script type="module"[^>]* src="\/(assets\/[^" ]+\.js)"><\/script>/g, (tag, file) => {
+                        const chunk = bundle[file];
+                        if (!chunk?.isEntry || chunk.exports?.length) return tag;
+                        const code = String(chunk.code);
+                        delete bundle[file];
+                        entryScripts += `<script type="module">${code.replace(/<\/script/gi, '<\\/script')}</script>`;
+                        return '';
+                    })
+                    .replace('</body>', () => `${entryScripts}</body>`);
+            }
+        }
+    };
+}
+
 export default defineConfig({
-    plugins: [devApiPlugin()],
+    plugins: [devApiPlugin(), inlineEntryAssetsPlugin()],
     server: {
         port: 3000,
         host: true
@@ -40,6 +74,7 @@ export default defineConfig({
         host: true
     },
     build: {
+        modulePreload: { polyfill: false },
         outDir: 'dist',
         emptyOutDir: true
     }

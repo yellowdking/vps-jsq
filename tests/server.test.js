@@ -47,6 +47,12 @@ test('server routes handle /healthz, /api/rates, /card.svg security/cache/304/41
         assert.ok(etag);
         const svgBody = await svgRes.text();
         assert.match(svgBody, /^<svg /);
+        assert.match(svgBody, /width="704" height="380"/);
+
+        const compactSvgRes = await fetch(`${base}/card.svg?r=55&c=USD&t=365&s=2026-12-25&e=2027-12-25&fx=7.0&theme=night`);
+        assert.equal(compactSvgRes.status, 200);
+        const compactSvgBody = await compactSvgRes.text();
+        assert.match(compactSvgBody, /385\.00/);
 
         const svg304 = await fetch(`${base}/card.svg?price=36.99&currency=USD&cycle=365&due=2027-08-17`, {
             headers: { 'If-None-Match': etag }

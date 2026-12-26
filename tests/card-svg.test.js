@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { calculatePortfolioValuation, calculatePoolShares } from '../src/calculator.js';
-import { CARD_THEME_OPTIONS, renderCardSvg, renderPoolCardSvg } from '../src/card-svg.js';
+import { CARD_THEME_OPTIONS, renderCardSvg, renderPoolCardSvg, resolveCardTheme } from '../src/card-svg.js';
 
 const SAMPLE_STATE = {
     machines: [
@@ -22,23 +22,28 @@ const SAMPLE_STATE = {
     fees: {}
 };
 
-test('renderCardSvg renders all 6 themes as valid standalone SVG with explicit dimensions', () => {
+test('renderCardSvg renders 704x380 widescreen animated and static glass cards in dark & light themes', () => {
     const portfolio = calculatePortfolioValuation(SAMPLE_STATE, { CNY: 1, USD: 7.0 });
     for (const opt of CARD_THEME_OPTIONS) {
-        const svg = renderCardSvg(portfolio, { theme: opt.id, dailyAutoUpdate: true });
-        const hMatch = /viewBox="0 0 480 (\d+)"/.exec(svg);
-        assert.ok(hMatch);
-        const totalH = Number(hMatch[1]);
-        const cardBottom = totalH - 24;
-        const textYs = [...svg.matchAll(/<text [^>]*\by="(\d+(?:\.\d+)?)"/g)].map((m) => Number(m[1]));
-        const maxTextY = Math.max(...textYs);
-        assert.ok(cardBottom - maxTextY >= 18, `${opt.id} footer padding too small: ${cardBottom - maxTextY}`);
-        assert.match(svg, /^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" width="480" height="\d+" viewBox="0 0 480 \d+">/);
-        assert.match(svg, /<\/svg>$/);
-        assert.equal(svg.includes('<foreignObject'), false);
-        assert.equal(svg.includes('<feTurbulence'), false);
-        assert.equal(svg.includes('@import'), false);
+        const animatedSvg = renderCardSvg(portfolio, { theme: opt.id, dailyAutoUpdate: true, animated: true });
+        assert.match(animatedSvg, /^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" width="704" height="380" viewBox="0 0 704 380"/);
+        assert.match(animatedSvg, /<\/svg>$/);
+        assert.match(animatedSvg, /@keyframes shine/);
+        assert.match(animatedSvg, /每日更新/);
+        assert.equal(animatedSvg.includes('<foreignObject'), false);
+        assert.equal(animatedSvg.includes('<script'), false);
+        assert.equal(animatedSvg.includes('@import'), false);
+
+        const staticSvg = renderCardSvg(portfolio, { theme: opt.id, dailyAutoUpdate: false, animated: false });
+        assert.equal(staticSvg.includes('@keyframes shine'), false);
     }
+});
+
+test('resolveCardTheme maps legacy theme aliases cleanly to dark/light', () => {
+    assert.equal(resolveCardTheme('obsidian').id, 'dark');
+    assert.equal(resolveCardTheme('night').id, 'dark');
+    assert.equal(resolveCardTheme('receipt').id, 'light');
+    assert.equal(resolveCardTheme('glacier').id, 'light');
 });
 
 test('renderCardSvg folds >5 machines into 4 visible rows + overflow summary row', () => {
@@ -51,7 +56,8 @@ test('renderCardSvg folds >5 machines into 4 visible rows + overflow summary row
         dueDate: '2027-08-17'
     }));
     const portfolio = calculatePortfolioValuation({ ...SAMPLE_STATE, machines }, { CNY: 1, USD: 7 });
-    const svg = renderCardSvg(portfolio, { theme: 'obsidian' });
+    const svg = renderCardSvg(portfolio, { theme: 'dark' });
+    assert.match(svg, /^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" width="704" height="\d+" viewBox="0 0 704 \d+"/);
     assert.match(svg, /\+ 其余 3 台服务器/);
 });
 
@@ -67,13 +73,13 @@ test('renderCardSvg strictly escapes XSS payloads in machine names and tags', ()
         ]
     };
     const portfolio = calculatePortfolioValuation(xssState, { CNY: 1, USD: 7 });
-    const svg = renderCardSvg(portfolio, { theme: 'receipt' });
+    const svg = renderCardSvg(portfolio, { theme: 'light' });
     assert.equal(svg.includes('<script>'), false);
     assert.equal(svg.includes('<img'), false);
     assert.equal(svg.includes('&lt;script&gt;'), true);
 });
 
-test('renderPoolCardSvg generates valid SVG for pool sharing mode', () => {
+test('renderPoolCardSvg generates valid 704px widescreen glass SVG for pool sharing mode', () => {
     const pool = calculatePoolShares({
         benchmark: 'renew',
         method: 'equal',
@@ -83,7 +89,8 @@ test('renderPoolCardSvg generates valid SVG for pool sharing mode', () => {
         cycle: 30,
         memberCount: 4
     }, { CNY: 1, USD: 7 });
-    const svg = renderPoolCardSvg(pool, { theme: 'glacier' });
+    const svg = renderPoolCardSvg(pool, { theme: 'light' });
+    assert.match(svg, /width="704"/);
     assert.match(svg, /拼车分摊/);
-    assert.match(svg, /280/);
+    assert.match(svg, /280\.00/);
 });

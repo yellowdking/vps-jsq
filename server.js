@@ -64,21 +64,42 @@ function loadStaticAssets(distDir) {
     return map;
 }
 
+function normalizeCompactCardParams(rawParams) {
+    // Support verkyer-style short query params (?r=55&c=USD&t=365&s=2026-12-25&e=2027-12-25&fx=6.6887&theme=night)
+    if (!rawParams.has('r') || !rawParams.has('c') || !rawParams.has('e') || rawParams.has('price')) {
+        return null;
+    }
+    const mapped = new URLSearchParams();
+    mapped.set('price', rawParams.get('r') || '0');
+    mapped.set('currency', (rawParams.get('c') || 'USD').toUpperCase());
+    if (rawParams.get('t')) mapped.set('cycle', rawParams.get('t'));
+    if (rawParams.get('e')) mapped.set('due', rawParams.get('e'));
+    if (rawParams.get('s')) mapped.set('trade', rawParams.get('s'));
+    if (rawParams.get('fx')) mapped.set('rate', rawParams.get('fx'));
+    if (rawParams.has('a')) {
+        mapped.set('ask', rawParams.get('a'));
+    } else if (rawParams.has('p')) {
+        mapped.set('pm', 'a');
+        mapped.set('pv', rawParams.get('p'));
+    }
+    mapped.set('theme', rawParams.get('theme') === 'night' || rawParams.get('theme') === 'dark' ? 'dark' : 'light');
+    return `?${mapped.toString()}`;
+}
+
 function buildSvgResponsePayload(search, ratesSnapshot, nowMs = Date.now()) {
     const nowUTC8 = getNowUTC8(nowMs);
     const rawParams = new URLSearchParams(search.startsWith('?') ? search.slice(1) : search);
+    const compactNormalized = normalizeCompactCardParams(rawParams);
+    const effectiveSearch = compactNormalized || search;
+    const effectiveParams = compactNormalized
+        ? new URLSearchParams(compactNormalized.slice(1))
+        : rawParams;
+    const animated = rawParams.get('static') !== '1';
 
-    // Cap query parameter count for DoS safety
-    let paramCount = 0;
-    for (const _ of rawParams) {
-        paramCount += 1;
-        if (paramCount > 32) break;
-    }
+    const decoded = decodeStateFromQuery(effectiveSearch, nowUTC8);
 
-    const decoded = decodeStateFromQuery(search, nowUTC8);
-
-    const hasExplicitTrade = rawParams.has('trade') && Boolean(decoded?.valuation?.tradeDate || decoded?.split?.tradeDate);
-    const hasExplicitRate = rawParams.has('rate') || rawParams.has('srate');
+    const hasExplicitTrade = effectiveParams.has('trade') && Boolean(decoded?.valuation?.tradeDate || decoded?.split?.tradeDate);
+    const hasExplicitRate = effectiveParams.has('rate') || effectiveParams.has('srate');
 
     let svg = '';
     let etagSeed = '';
@@ -86,11 +107,13 @@ function buildSvgResponsePayload(search, ratesSnapshot, nowMs = Date.now()) {
 
     if (decoded && decoded.activeTab === 'split') {
         const poolRes = calculatePoolShares(decoded.split, ratesSnapshot.rates, {});
-        svg = renderPoolCardSvg(poolRes, { theme: rawParams.get('theme') || 'obsidian' });
+        const theme = effectiveParams.get('theme') || 'dark';
+        svg = renderPoolCardSvg(poolRes, { theme, animated });
         etagSeed = JSON.stringify({
             kind: 'pool',
             poolRes,
-            theme: rawParams.get('theme') || 'obsidian'
+            theme,
+            animated
         });
         const ttl = Math.min(1800, nowUTC8.secToMidnight);
         cacheControl = `public, max-age=${ttl}, s-maxage=${ttl}, stale-while-revalidate=60`;
@@ -99,7 +122,7 @@ function buildSvgResponsePayload(search, ratesSnapshot, nowMs = Date.now()) {
             machines: [
                 {
                     id: 'm1',
-                    name: 'VPS 估值',
+                    name: '',
                     price: '0',
                     currency: 'USD',
                     cycle: 365,
@@ -125,23 +148,18 @@ function buildSvgResponsePayload(search, ratesSnapshot, nowMs = Date.now()) {
         const stateForCalc = decoded?.valuation || fallbackValuation;
         const portfolio = calculatePortfolioValuation(stateForCalc, ratesSnapshot.rates);
         const dailyAutoUpdate = decoded ? decoded.dailyAutoUpdate : true;
-        const theme = decoded?.cardTheme || rawParams.get('theme') || 'obsidian';
-        const showOriginalPrice = decoded ? decoded.showOriginalPrice : true;
+        const theme = effectiveParams.get('theme') || decoded?.cardTheme || 'dark';
         const showSpecs = decoded ? decoded.showSpecs : true;
-        const showDetails = decoded ? decoded.showDetails : true;
-        const showRates = decoded ? decoded.showRates : true;
 
         svg = renderCardSvg(portfolio, {
             theme,
             dailyAutoUpdate,
-            showOriginalPrice,
             showSpecs,
-            showDetails,
-            showRates
+            animated
         });
 
         etagSeed = JSON.stringify({
-            kind: 'val',
+            kind: 'val-v4',
             tradeDate: portfolio.tradeDate,
             totalValue: portfolio.totalValue,
             askPrice: portfolio.askPrice,
@@ -156,10 +174,8 @@ function buildSvgResponsePayload(search, ratesSnapshot, nowMs = Date.now()) {
             })),
             theme,
             dailyAutoUpdate,
-            showOriginalPrice,
             showSpecs,
-            showDetails,
-            showRates
+            animated
         });
 
         const allCny = portfolio.activeMachines.every((m) => m.currency === 'CNY') && portfolio.settleCurrency === 'CNY';

@@ -3,54 +3,460 @@
 @tailwind utilities;
 
 body {
-    transition: background-color 0.25s ease, color 0.25s ease;
-    font-feature-settings: "tnum";
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
+    font-kerning: normal;
+    transition: background-color 0.3s ease, color 0.3s ease;
 }
 
-/* Light Mode: Warm Paper Texture */
+input,
+select,
+button {
+    font: inherit;
+}
+
+.tabular-nums,
+.symbol-display,
+input[type="number"],
+input[type="date"],
+input[type="time"],
+.date-display-value,
+#finalValue,
+#originalCurrencyValue,
+#progressText,
+.days-count-line,
+.quote-input,
+#splitFinalValue,
+#footerWrap {
+    font-variant-numeric: tabular-nums lining-nums;
+    font-feature-settings: "tnum" 1, "lnum" 1;
+}
+
+/* ============ macOS 磨砂玻璃主题底纹 ============ */
 html:not(.dark) body {
-    background-color: #F6F4EF;
-    background-image: radial-gradient(#D6D1C7 1px, transparent 1px);
-    background-size: 20px 20px;
-}
-
-/* Dark Mode: Obsidian Dot Grid */
-html.dark body {
-    background-color: #070709;
+    background-color: #f5f5f7;
     background-image:
-        radial-gradient(rgba(255, 255, 255, 0.11) 1px, transparent 1px),
-        linear-gradient(to bottom, #0F0F12, #070709);
-    background-size: 20px 20px, 100% 100%;
+        radial-gradient(ellipse 110% 85% at 50% 22%, transparent 32%, rgba(245, 245, 247, 0.92) 88%),
+        radial-gradient(52rem 26rem at 50% -12%, rgba(255, 255, 255, 0.72), transparent 62%),
+        linear-gradient(to right, rgba(15, 23, 42, 0.05) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(15, 23, 42, 0.05) 1px, transparent 1px),
+        linear-gradient(180deg, #fafafb 0%, #f0f0f4 100%);
+    background-size: 100% 100%, 100% 100%, 24px 24px, 24px 24px, 100% 100%;
     background-attachment: fixed;
 }
 
-/* Card Border & Top Highlight */
-.dark .metal-card-border {
+html.dark body {
+    background-color: #0d0d10;
+    background-image:
+        radial-gradient(ellipse 110% 85% at 50% 22%, transparent 32%, rgba(13, 13, 16, 0.92) 88%),
+        radial-gradient(52rem 26rem at 50% -12%, rgba(255, 255, 255, 0.045), transparent 62%),
+        linear-gradient(to right, rgba(255, 255, 255, 0.05) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255, 255, 255, 0.05) 1px, transparent 1px),
+        linear-gradient(180deg, #141418 0%, #0b0b0e 100%);
+    background-size: 100% 100%, 100% 100%, 24px 24px, 24px 24px, 100% 100%;
+    background-attachment: fixed;
+}
+
+/* ============ 主玻璃卡片 ============ */
+.glass-card {
+    border-radius: 20px;
+    -webkit-backdrop-filter: blur(30px) saturate(1.8);
+    backdrop-filter: blur(30px) saturate(1.8);
+    border: 1px solid transparent;
+}
+
+html:not(.dark) .glass-card {
+    background-color: rgba(255, 255, 255, 0.54);
+    border-color: rgba(255, 255, 255, 0.78);
     box-shadow:
-        inset 0 1px 0 rgba(255, 255, 255, 0.08),
-        0 20px 44px rgba(0, 0, 0, 0.72);
+        0 10px 26px rgba(15, 23, 42, 0.09),
+        0 2px 8px rgba(15, 23, 42, 0.05),
+        inset 0 1px 0 rgba(255, 255, 255, 0.88);
 }
 
-html:not(.dark) .metal-card-border {
-    box-shadow: 0 12px 32px rgba(28, 25, 23, 0.06);
+html.dark .glass-card {
+    background-color: rgba(34, 34, 42, 0.54);
+    border-color: rgba(255, 255, 255, 0.1);
+    box-shadow:
+        0 12px 30px rgba(0, 0, 0, 0.42),
+        0 2px 8px rgba(0, 0, 0, 0.25),
+        inset 0 1px 0 rgba(255, 255, 255, 0.07);
 }
 
+/* 左右玻璃层级差 */
+html:not(.dark) .glass-pane-left {
+    background-color: rgba(248, 250, 252, 0.26);
+    border-color: rgba(148, 163, 184, 0.22);
+}
+
+html:not(.dark) .glass-pane-right {
+    background-color: rgba(255, 255, 255, 0.58);
+}
+
+html.dark .glass-pane-left {
+    background-color: rgba(38, 38, 44, 0.3);
+    border-color: rgba(255, 255, 255, 0.1);
+}
+
+html.dark .glass-pane-right {
+    background-color: rgba(255, 255, 255, 0.045);
+}
+
+/* 顶部琥珀微高光丝线 */
 .metal-card-top-line::after {
     content: '';
     position: absolute;
-    top: 0;
+    top: -1px;
     left: 24px;
     right: 24px;
     height: 1px;
-    background: linear-gradient(90deg, transparent, #F59E0B, transparent);
+    background: linear-gradient(90deg, transparent, rgba(245, 158, 11, 0.58), transparent);
     pointer-events: none;
 }
 
-/* Smooth CSS Grid Accordion */
+html.dark .metal-card-top-line::after {
+    background: linear-gradient(90deg, transparent, rgba(251, 191, 36, 0.38), transparent);
+}
+
+/* ============ 顶部极简模式切换 ============ */
+.mode-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    padding: 3px;
+    border-radius: 9999px;
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+    border: 1px solid rgba(148, 163, 184, 0.28);
+    background-color: rgba(255, 255, 255, 0.58);
+}
+
+html.dark .mode-pill {
+    border-color: rgba(255, 255, 255, 0.1);
+    background-color: rgba(255, 255, 255, 0.06);
+}
+
+.mode-tab {
+    height: 26px;
+    padding: 0 13px;
+    border-radius: 9999px;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1;
+    white-space: nowrap;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: #64748b;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+html.dark .mode-tab {
+    color: #a1a1aa;
+}
+
+.mode-tab[aria-selected="true"] {
+    background-color: #ffffff;
+    color: #0f172a;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.1);
+}
+
+html.dark .mode-tab[aria-selected="true"] {
+    background-color: rgba(255, 255, 255, 0.14);
+    color: #fbbf24;
+    box-shadow: none;
+}
+
+/* 主题切换开关 */
+html:not(.dark) #themeToggle {
+    background-color: #cbd5e1;
+}
+
+html.dark #themeToggle {
+    background-color: #3f3f46;
+}
+
+/* ============ 彩色语义字段图标 ============ */
+.field-icon {
+    color: var(--icon-color);
+}
+
+.icon-renewal,
+.icon-cycle,
+.icon-due-date,
+.icon-trade-date {
+    transform: scale(0.84);
+    transform-origin: center;
+}
+
+.icon-renewal { --icon-color: #2563eb; }
+.icon-currency { --icon-color: #f59e0b; }
+.icon-cycle { --icon-color: #0891b2; }
+.icon-due-date { --icon-color: #3b82f6; }
+.icon-trade-date { --icon-color: #7c3aed; }
+.icon-value { --icon-color: #059669; }
+.icon-users { --icon-color: #8b5cf6; }
+
+html.dark .icon-renewal { --icon-color: #60a5fa; }
+html.dark .icon-currency { --icon-color: #fbbf24; }
+html.dark .icon-cycle { --icon-color: #22d3ee; }
+html.dark .icon-due-date { --icon-color: #60a5fa; }
+html.dark .icon-trade-date { --icon-color: #a78bfa; }
+html.dark .icon-value { --icon-color: #34d399; }
+html.dark .icon-users { --icon-color: #a78bfa; }
+
+/* ============ 玻璃输入控件 ============ */
+.glass-input {
+    border-radius: 0.45rem;
+    border: 1px solid rgba(148, 163, 184, 0.38);
+    background-color: rgba(255, 255, 255, 0.65);
+    color: rgba(15, 23, 42, 0.9);
+    outline: none;
+    transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.glass-input:focus {
+    border-color: #f59e0b;
+    background-color: rgba(255, 255, 255, 0.92);
+    box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.22);
+}
+
+html.dark .glass-input {
+    border-color: #3f3f46;
+    background-color: #1d1d22;
+    color: rgba(255, 255, 255, 0.9);
+}
+
+html.dark .glass-input:focus,
+html.dark .select-wrapper:focus-within .glass-select-face {
+    border-color: #71717a;
+    background-color: #19191e;
+    box-shadow: none;
+}
+
+.select-wrapper:focus-within .glass-select-face {
+    border-color: #f59e0b;
+    background-color: rgba(255, 255, 255, 0.92);
+    box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.22);
+}
+
+html.dark select {
+    color-scheme: dark;
+}
+
+.input-invalid {
+    border-color: #ef4444 !important;
+    box-shadow: 0 0 0 1px rgba(239, 68, 68, 0.25) !important;
+}
+
+/* ============ 付款周期独立配色单层描边 ============ */
+.cycle-btn {
+    @apply py-1.5 md:py-2.5 text-center rounded-md text-xs md:text-sm transition-all border bg-white/60 border-slate-300/50 text-slate-500 hover:bg-white/90 dark:bg-white/5 dark:border-white/10 dark:text-zinc-400 dark:hover:bg-white/10 dark:hover:border-white/20;
+    position: relative;
+    box-sizing: border-box;
+}
+
+.cycle-btn:hover,
+.cycle-btn[aria-pressed="true"] {
+    color: var(--cycle-light);
+}
+
+html.dark .cycle-btn:hover,
+html.dark .cycle-btn[aria-pressed="true"] {
+    color: var(--cycle-dark);
+}
+
+.cycle-btn[aria-pressed="true"] {
+    font-weight: 700;
+    border-color: currentColor;
+    border-color: color-mix(in srgb, currentColor 55%, transparent);
+    background-color: color-mix(in srgb, currentColor 11%, transparent);
+}
+
+/* ============ 金额发光渐变 Hero ============ */
+html.dark .value-glow {
+    text-shadow: 0 0 24px rgba(245, 158, 11, 0.35);
+    background: linear-gradient(180deg, #ffffff 0%, #fbbf24 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+}
+
+html:not(.dark) .value-glow {
+    color: #f59e0b;
+}
+
+@media (min-width: 768px) {
+    .hero-amount-row {
+        align-items: flex-end;
+        height: 68px;
+    }
+
+    .hero-amount-digits {
+        display: block;
+        height: 68px;
+        line-height: 68px;
+    }
+
+    .hero-amount-digits.final-value-long {
+        font-size: 52px;
+    }
+
+    .hero-amount-row.final-value-row-long > .hero-currency-sym {
+        transform: translateY(-7px);
+    }
+}
+
+/* ============ 进度条 ============ */
+.progress-fill {
+    background: linear-gradient(90deg, #d97706, #fbbf24);
+}
+
+html.dark .progress-fill {
+    box-shadow: 0 0 10px rgba(251, 191, 36, 0.32);
+}
+
+.result-divider {
+    background-color: rgba(148, 163, 184, 0.28);
+}
+
+html.dark .result-divider {
+    background-color: rgba(255, 255, 255, 0.09);
+}
+
+/* ============ 溢价 / 总价双向直填框 ============ */
+.quote-icon {
+    color: #94a3b8;
+}
+
+html.dark .quote-icon {
+    color: #71717a;
+}
+
+.quote-input {
+    border-radius: 0.45rem;
+    border: 1px solid rgba(148, 163, 184, 0.35);
+    background-color: rgba(255, 255, 255, 0.56);
+    outline: none;
+    transition: all 0.2s ease;
+}
+
+.quote-input:focus {
+    background-color: #ffffff;
+    border-color: #f59e0b !important;
+    box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.2);
+}
+
+html.dark .quote-input {
+    background-color: rgba(255, 255, 255, 0.05);
+    border-color: rgba(255, 255, 255, 0.11);
+}
+
+html.dark .quote-input:focus {
+    background-color: rgba(255, 255, 255, 0.09);
+    border-color: #71717a !important;
+    box-shadow: none;
+}
+
+.quote-input.premium-positive {
+    color: #059669 !important;
+    border-color: rgba(5, 150, 105, 0.34) !important;
+}
+
+.quote-input.premium-negative {
+    color: #dc2626 !important;
+    border-color: rgba(220, 38, 38, 0.34) !important;
+}
+
+.quote-input.premium-neutral {
+    color: #64748b !important;
+    border-color: rgba(148, 163, 184, 0.35) !important;
+    opacity: 0.68;
+}
+
+html.dark .quote-input.premium-positive {
+    color: #34d399 !important;
+    border-color: rgba(52, 211, 153, 0.32) !important;
+}
+
+html.dark .quote-input.premium-negative {
+    color: #f87171 !important;
+    border-color: rgba(248, 113, 113, 0.34) !important;
+}
+
+html.dark .quote-input.premium-neutral {
+    color: #a1a1aa !important;
+    border-color: rgba(255, 255, 255, 0.1) !important;
+    opacity: 0.62;
+}
+
+.quote-sale-input {
+    color: #6d28d9 !important;
+    border-color: rgba(109, 40, 217, 0.26) !important;
+}
+
+html.dark .quote-sale-input {
+    color: #c4b5fd !important;
+    border-color: rgba(196, 181, 253, 0.26) !important;
+}
+
+.quote-sale-input.sale-neutral {
+    color: #64748b !important;
+    border-color: rgba(148, 163, 184, 0.35) !important;
+    opacity: 0.68;
+}
+
+html.dark .quote-sale-input.sale-neutral {
+    color: #a1a1aa !important;
+    border-color: rgba(255, 255, 255, 0.1) !important;
+    opacity: 0.62;
+}
+
+/* ============ 磨砂玻璃底部操作条 ============ */
+.action-bar {
+    min-height: 34px;
+    border-radius: 0.625rem;
+    -webkit-backdrop-filter: blur(14px) saturate(1.5);
+    backdrop-filter: blur(14px) saturate(1.5);
+}
+
+html.dark .action-bar {
+    background-color: rgba(255, 255, 255, 0.05);
+    border-color: rgba(255, 255, 255, 0.1);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+html:not(.dark) .action-bar {
+    background-color: rgba(255, 255, 255, 0.85);
+    border-color: rgba(148, 163, 184, 0.4);
+    box-shadow:
+        0 1px 3px rgba(15, 23, 42, 0.07),
+        inset 0 1px 0 rgba(255, 255, 255, 0.85);
+}
+
+.action-btn {
+    border: 1px solid transparent;
+    border-radius: 0.4rem;
+    transition: all 0.18s ease;
+}
+
+.action-btn:active {
+    transform: translateY(1px);
+}
+
+.btn-copied {
+    background-color: #f59e0b !important;
+    border-color: #f59e0b !important;
+    color: #ffffff !important;
+}
+
+.btn-copied svg {
+    color: #ffffff !important;
+}
+
+/* ============ 按需展开高级抽屉（零存在感折叠） ============ */
 .collapse-grid {
     display: grid;
     grid-template-rows: 0fr;
-    transition: grid-template-rows 0.2s ease-out;
+    transition: grid-template-rows 0.22s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .collapse-grid[data-open="true"] {
@@ -62,98 +468,180 @@ html:not(.dark) .metal-card-border {
     min-height: 0;
 }
 
-/* Date Input Native Overlay */
+.sub-glass-panel {
+    border-radius: 12px;
+    border: 1px solid rgba(148, 163, 184, 0.25);
+    background-color: rgba(255, 255, 255, 0.42);
+}
+
+html.dark .sub-glass-panel {
+    border-color: rgba(255, 255, 255, 0.08);
+    background-color: rgba(255, 255, 255, 0.03);
+}
+
+/* ============ 跨浏览器日期输入（含 Firefox/Safari 兼容） ============ */
 .date-input-wrapper {
     position: relative;
-}
-
-.date-display {
-    position: relative;
-    z-index: 1;
-}
-
-.date-input-icon {
-    z-index: 2;
+    min-width: 0;
 }
 
 .date-display-value {
-    display: block;
+    display: none;
+}
+
+.date-native-input {
+    font-family: inherit;
+    position: relative;
+    -webkit-appearance: none;
+    -moz-appearance: textfield;
+    appearance: none;
+    background-clip: padding-box;
     min-width: 0;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
 }
 
-.date-native {
-    z-index: 3;
+.date-native-input::-webkit-inner-spin-button,
+.date-native-input::-webkit-outer-spin-button,
+.date-native-input::-webkit-clear-button,
+.date-native-input::-webkit-list-button {
+    display: none !important;
+    -webkit-appearance: none !important;
+    appearance: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 0 !important;
+    height: 0 !important;
 }
 
-.date-native::-webkit-calendar-picker-indicator {
+.date-native-input::-webkit-calendar-picker-indicator,
+.date-native-input::-moz-calendar-picker-indicator {
     position: absolute;
-    inset: 0;
-    width: 100%;
+    top: 0;
+    right: 0;
+    width: 2.5rem;
     height: 100%;
     margin: 0;
-    opacity: 0;
-    cursor: pointer;
-}
-
-.date-native::-webkit-datetime-edit,
-.date-native::-webkit-datetime-edit-fields-wrapper,
-.date-native::-webkit-datetime-edit-text,
-.date-native::-webkit-datetime-edit-month-field,
-.date-native::-webkit-datetime-edit-day-field,
-.date-native::-webkit-datetime-edit-year-field {
+    padding: 0;
+    background: transparent;
     color: transparent;
-}
-
-.date-native::-moz-calendar-picker-indicator {
+    cursor: pointer;
     opacity: 0;
 }
 
-.date-native::-moz-focus-inner {
-    border: 0;
-}
-
-.dark .date-native {
+html.dark .date-native-input {
     color-scheme: dark;
 }
 
-/* Top Portal Toast */
-#toastPortal {
-    opacity: 0;
+.is-firefox .date-native-input {
     visibility: hidden;
-    transform: translate(-50%, -12px) scale(0.96);
-    transition: opacity 0.2s ease, visibility 0.2s ease, transform 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+    pointer-events: none;
 }
 
-#toastPortal.show {
-    opacity: 1;
+.is-firefox .date-input-wrapper {
+    cursor: pointer;
+}
+
+.is-firefox .date-display-value {
+    display: flex;
+    position: absolute;
+    inset: 0;
+    background: rgba(255, 255, 255, 0.65);
+    border: 1px solid rgba(148, 163, 184, 0.38);
+    border-radius: 0.45rem;
+    pointer-events: none;
+    box-sizing: border-box;
+    z-index: 1;
+    align-items: center;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    padding: 0.5rem 2.25rem 0.5rem 0.75rem;
+    color: #1e293b;
+}
+
+html.dark.is-firefox .date-display-value {
+    background: #1d1d22;
+    border-color: #3f3f46;
+    color: #d4d4d8;
+}
+
+@supports (-moz-appearance: none) {
+    .date-native-input {
+        visibility: hidden;
+        pointer-events: none;
+    }
+    .date-input-wrapper {
+        cursor: pointer;
+    }
+    .date-display-value {
+        display: flex;
+        position: absolute;
+        inset: 0;
+        background: rgba(255, 255, 255, 0.65);
+        border: 1px solid rgba(148, 163, 184, 0.38);
+        border-radius: 0.45rem;
+        pointer-events: none;
+        box-sizing: border-box;
+        z-index: 1;
+        align-items: center;
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+        padding: 0.5rem 2.25rem 0.5rem 0.75rem;
+        color: #1e293b;
+    }
+    html.dark .date-display-value {
+        background: #1d1d22;
+        border-color: #3f3f46;
+        color: #d4d4d8;
+    }
+}
+
+.date-input-wrapper .date-input-icon {
+    z-index: 2;
+}
+
+/* ============ 隐藏数字输入上下箭头 ============ */
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+    -webkit-appearance: none !important;
+    appearance: none !important;
+    margin: 0 !important;
+    display: none !important;
+}
+
+input[type="number"] {
+    -moz-appearance: textfield;
+    -webkit-appearance: none;
+    appearance: textfield;
+}
+
+/* ============ 轻提示 & 动画 ============ */
+.amount-copy-tip {
+    visibility: hidden;
+    opacity: 0;
+    transform: translateY(3px);
+    transition: opacity 0.2s ease, visibility 0.2s ease, transform 0.2s ease;
+}
+
+.amount-copy-tip.show {
     visibility: visible;
-    transform: translate(-50%, 0) scale(1);
-}
-
-/* Sticky Mobile Bar Transition */
-#stickyValuationBar {
-    transform: translateY(110%);
-    transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-#stickyValuationBar.visible {
+    opacity: 1;
     transform: translateY(0);
 }
 
-/* Receipt Highlight Flash */
-@keyframes receiptFlash {
-    0% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.55); }
-    100% { box-shadow: 0 0 0 10px rgba(245, 158, 11, 0); }
+#toastPortal {
+    visibility: hidden;
+    opacity: 0;
+    transform: translate(-50%, -10px) scale(0.96);
+    transition: opacity 0.22s ease, visibility 0.22s ease, transform 0.24s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-.receipt-flash {
-    animation: receiptFlash 0.45s ease-out;
+#toastPortal.show {
+    visibility: visible;
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
 }
 
-/* Spin Animation */
 @keyframes spin {
     from { transform: rotate(0deg); }
     to { transform: rotate(360deg); }
@@ -163,13 +651,44 @@ html:not(.dark) .metal-card-border {
     animation: spin 1s linear infinite;
 }
 
-/* Hide number input spinners cleanly */
-input[type="number"]::-webkit-outer-spin-button,
-input[type="number"]::-webkit-inner-spin-button {
-    -webkit-appearance: none;
-    margin: 0;
+/* ============ 分享图片弹窗 ============ */
+.modal-pill {
+    @apply h-7 px-3 rounded-full text-xs font-medium transition-colors text-white/70 hover:text-white;
 }
 
-input[type="number"] {
-    -moz-appearance: textfield;
+.modal-pill.is-active,
+.modal-pill[aria-pressed="true"] {
+    @apply bg-white/15 text-amber-300 font-semibold;
+}
+
+.share-action {
+    @apply flex items-center justify-center whitespace-nowrap gap-1.5 rounded-lg px-2 py-2.5 text-xs font-semibold transition-colors sm:text-sm;
+    @apply bg-white/10 text-white ring-1 ring-inset ring-white/15 hover:bg-white/20 disabled:opacity-65;
+}
+
+.share-action svg {
+    @apply hidden h-4 w-4 text-amber-300 min-[420px]:block shrink-0;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+#copySvgBtn:has(+ [href]) {
+    padding-right: 40%;
+}
+
+#copySvgBtn:has(+ [href]) svg,
+#openSvgLink:not([href]) {
+    display: none;
+}
+
+#openSvgLink {
+    @apply absolute inset-y-0 right-0 flex w-2/5 items-center justify-center rounded-r-lg text-xs font-semibold text-amber-300 hover:bg-white/10 sm:text-sm;
+}
+
+#openSvgLink::before {
+    @apply absolute left-0 h-4 border-l border-white/20;
+    content: '';
 }

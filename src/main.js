@@ -17,42 +17,44 @@ import {
     buildPoolText,
     encodeStateToQuery,
     decodeStateFromQuery,
-    roundCents,
-    sanitizeText
+    roundCents
 } from './calculator.js';
-import {
-    CARD_THEME_OPTIONS,
-    renderCardSvg,
-    renderPoolCardSvg,
-    resolveCardTheme,
-    escapeXml
-} from './card-svg.js';
+import { getCycleTheme } from './cycles.js';
+import { renderCardSvg, renderPoolCardSvg, resolveCardTheme, escapeXml } from './card-svg.js';
 import { fetchBestRates } from './rates-store.js';
-import { svgToPngBlob, copySvgAsPng } from './export-image.js';
+import { svgToWebpBlob, copySvgAsPng } from './export-image.js';
+
+if (typeof navigator !== 'undefined' && /firefox/i.test(navigator.userAgent)) {
+    document.documentElement.classList.add('is-firefox');
+}
 
 const STORAGE_VAL_KEY = 'vps_val_v3';
 const STORAGE_SPLIT_KEY = 'vps_split_v3';
 const STORAGE_RATES_KEY = 'vps_rates_v3';
-const STORAGE_CARD_THEME_KEY = 'vps_card_theme_v3';
-const STORAGE_LEGACY_V2_KEY = 'vps_inputs';
 
-const PAYER_LABELS = {
-    buyer: '买家付',
-    seller: '卖家付',
-    split: '平摊'
-};
+const PAYER_LABELS = { buyer: '买家付', seller: '卖家付', split: '平摊' };
 const PAYER_ORDER = ['buyer', 'seller', 'split'];
+const MAIN_CYCLES = CYCLE_OPTIONS.slice(0, 6);
 
-let toastTimer = null;
-let currencyPopoverTarget = null;
-let currencyActiveList = [];
-let currencyHighlightIdx = -1;
-let latestPortfolio = null;
-let latestPool = null;
-let latestSvgMarkup = '';
-let modalMobileView = 'card';
-let keyboardOpen = false;
-let receiptOutOfView = false;
+const CURRENCY_LABEL_MAP = Object.fromEntries(
+    CURRENCY_LIST.map((c) => [c.code, `${c.code} ${c.name}`])
+);
+
+const CURRENCY_OPTIONS_HTML = CURRENCY_LIST
+    .map((c) => `<option value="${c.code}">${c.code} ${c.name}</option>`)
+    .join('');
+
+function getNextBlackFridayISO(todayISO) {
+    const [y] = todayISO.split('-').map(Number);
+    const calcBF = (year) => {
+        const nov1 = new Date(Date.UTC(year, 10, 1));
+        const firstThu = 1 + ((4 - nov1.getUTCDay() + 7) % 7);
+        const bf = new Date(Date.UTC(year, 10, firstThu + 22));
+        return bf.toISOString().slice(0, 10);
+    };
+    const thisBF = calcBF(y);
+    return todayISO < thisBF ? thisBF : calcBF(y + 1);
+}
 
 function makeMachine(overrides = {}) {
     const today = getNowUTC8().date;
@@ -62,7 +64,7 @@ function makeMachine(overrides = {}) {
         price: '',
         currency: 'USD',
         cycle: 365,
-        dueDate: addDaysISO(today, 365),
+        dueDate: getNextBlackFridayISO(today),
         dueTime: '00:00',
         hasDiffRenewal: false,
         renewPrice: '',
@@ -71,8 +73,6 @@ function makeMachine(overrides = {}) {
         hw: { cpu: '', mem: '', disk: '', traffic: '', bw: '' },
         tags: [],
         daysInputMode: false,
-        specOpen: false,
-        moreCycleOpen: false,
         collapsed: false,
         ...overrides
     };
@@ -81,13 +81,13 @@ function makeMachine(overrides = {}) {
 function makeDefaultValuationState() {
     const now = getNowUTC8();
     return {
-        machines: [makeMachine({ id: 'm1', dueDate: addDaysISO(now.date, 365) })],
+        machines: [makeMachine({ id: 'm1' })],
         tradeDate: now.date,
         tradeTime: now.time,
         useExactTime: false,
         settleCurrency: 'CNY',
         customRates: {},
-        pricing: { scope: 'bundle', askMode: 'price', askValue: '', floorInteger: false },
+        pricing: { scope: 'bundle', askMode: 'premium_amount', askValue: '', floorInteger: false },
         fees: {
             credit: '',
             creditCurrency: 'USD',
@@ -96,9 +96,7 @@ function makeDefaultValuationState() {
             pushPayer: 'buyer',
             escrowPct: '',
             escrowPayer: 'buyer'
-        },
-        resaleOpen: false,
-        feesOpen: false
+        }
     };
 }
 
@@ -117,22 +115,23 @@ function makeDefaultSplitState() {
         members: [
             { id: 'u1', name: '车主', weight: 1, days: 30 },
             { id: 'u2', name: '成员 2', weight: 1, days: 30 }
-        ],
-        customCycleOpen: false
+        ]
     };
 }
 
 const state = {
     activeTab: 'valuation',
-    cardTheme: 'obsidian',
-    postFormat: 'markdown',
-    cardOptions: {
+    moreOpen: false,
+    specOpen: false,
+    feesOpen: false,
+    quoteLastEdited: 'premium',
+    modal: {
+        open: false,
+        theme: 'dark',
         dailyAutoUpdate: true,
-        showOriginalPrice: true,
-        showSpecs: true,
-        showDetails: true,
-        showRates: true,
-        includeCard: true
+        format: 'markdown',
+        svgUrl: '',
+        staticSvg: ''
     },
     ratesInfo: {
         rates: { ...DEFAULT_FALLBACK_RATES },
@@ -144,158 +143,145 @@ const state = {
     split: makeDefaultSplitState()
 };
 
+let latestPortfolio = null;
+let latestPool = null;
+let toastTimer = null;
+let amountTipTimer = null;
+
 const els = {
     tabValuationBtn: document.getElementById('tabValuationBtn'),
     tabSplitBtn: document.getElementById('tabSplitBtn'),
     valuationView: document.getElementById('valuationView'),
     splitView: document.getElementById('splitView'),
-    navRatePill: document.getElementById('navRatePill'),
-    rateStatusDot: document.getElementById('rateStatusDot'),
-    navRateCompact: document.getElementById('navRateCompact'),
-    navRateFull: document.getElementById('navRateFull'),
-    shareLinkBtn: document.getElementById('shareLinkBtn'),
-    resetBtn: document.getElementById('resetBtn'),
     themeToggle: document.getElementById('themeToggle'),
 
     machinesContainer: document.getElementById('machinesContainer'),
     addMachineBottomBtn: document.getElementById('addMachineBottomBtn'),
-    resaleToggleBtn: document.getElementById('resaleToggleBtn'),
-    resaleChevron: document.getElementById('resaleChevron'),
-    resaleSummaryBadge: document.getElementById('resaleSummaryBadge'),
-    resaleDrawer: document.getElementById('resaleDrawer'),
-    askModeGroup: document.getElementById('askModeGroup'),
-    perMachineScopeBtn: document.getElementById('perMachineScopeBtn'),
-    floorIntBtn: document.getElementById('floorIntBtn'),
-    feesToggleBtn: document.getElementById('feesToggleBtn'),
-    feesDrawer: document.getElementById('feesDrawer'),
-    askInputCol: document.getElementById('askInputCol'),
-    askInputPrefix: document.getElementById('askInputPrefix'),
-    askValueInput: document.getElementById('askValueInput'),
-    askInputSuffix: document.getElementById('askInputSuffix'),
-    settleCurrencyBtn: document.getElementById('settleCurrencyBtn'),
-    settleCurrencyText: document.getElementById('settleCurrencyText'),
-    perMachineTip: document.getElementById('perMachineTip'),
+    rateFieldLabel: document.getElementById('rateFieldLabel'),
+    customRate: document.getElementById('customRate'),
+    refreshRateBtn: document.getElementById('refreshRateBtn'),
+    apiRateDisplay: document.getElementById('apiRateDisplay'),
+    refreshIcon: document.getElementById('refreshIcon'),
+    moreOptionsBtn: document.getElementById('moreOptionsBtn'),
+    moreActiveDot: document.getElementById('moreActiveDot'),
+    moreChevron: document.getElementById('moreChevron'),
+    moreOptionsDrawer: document.getElementById('moreOptionsDrawer'),
+
+    toggleMultiBtn: document.getElementById('toggleMultiBtn'),
+    toggleSpecPanelBtn: document.getElementById('toggleSpecPanelBtn'),
+    toggleDiffRenewBtn: document.getElementById('toggleDiffRenewBtn'),
+    toggleFeesPanelBtn: document.getElementById('toggleFeesPanelBtn'),
+    toggleExactTimeBtn: document.getElementById('toggleExactTimeBtn'),
+    toggleFloorBtn: document.getElementById('toggleFloorBtn'),
+    settleCurrencySelect: document.getElementById('settleCurrencySelect'),
+    customCycleInput: document.getElementById('customCycleInput'),
+    shareLinkBtn: document.getElementById('shareLinkBtn'),
+    resetBtn: document.getElementById('resetBtn'),
+
+    specSubPanel: document.getElementById('specSubPanel'),
+    machineNameInput: document.getElementById('machineNameInput'),
+    hwCpuInput: document.getElementById('hwCpuInput'),
+    hwMemInput: document.getElementById('hwMemInput'),
+    hwDiskInput: document.getElementById('hwDiskInput'),
+    hwTrafficInput: document.getElementById('hwTrafficInput'),
+    hwBwInput: document.getElementById('hwBwInput'),
+    routeTagsBox: document.getElementById('routeTagsBox'),
+
+    feesSubPanel: document.getElementById('feesSubPanel'),
     creditInput: document.getElementById('creditInput'),
-    creditCurrencyBtn: document.getElementById('creditCurrencyBtn'),
-    creditCurrencyText: document.getElementById('creditCurrencyText'),
+    creditCurrencySelect: document.getElementById('creditCurrencySelect'),
     pushFeeInput: document.getElementById('pushFeeInput'),
-    pushCurrencyBtn: document.getElementById('pushCurrencyBtn'),
+    pushCurrencySelect: document.getElementById('pushCurrencySelect'),
     pushPayerBtn: document.getElementById('pushPayerBtn'),
     escrowPctInput: document.getElementById('escrowPctInput'),
     escrowPayerBtn: document.getElementById('escrowPayerBtn'),
 
-    resultCard: document.getElementById('resultCard'),
-    receiptTradeDate: document.getElementById('receiptTradeDate'),
-    expiredBadge: document.getElementById('expiredBadge'),
-    valSymbol: document.getElementById('valSymbol'),
-    valInt: document.getElementById('valInt'),
-    valDec: document.getElementById('valDec'),
-    valSubLine: document.getElementById('valSubLine'),
-    ringBox: document.getElementById('ringBox'),
-    ringArc: document.getElementById('ringArc'),
-    ringPctText: document.getElementById('ringPctText'),
-    ringSubText: document.getElementById('ringSubText'),
-    singleProgressBlock: document.getElementById('singleProgressBlock'),
+    resultTitleLabel: document.getElementById('resultTitleLabel'),
+    heroAmountRow: document.getElementById('heroAmountRow'),
+    resultCurrencySymbol: document.getElementById('resultCurrencySymbol'),
+    finalValue: document.getElementById('finalValue'),
+    amountCopyTip: document.getElementById('amountCopyTip'),
+    originalCurrencyValue: document.getElementById('originalCurrencyValue'),
+    daysLabelTitle: document.getElementById('daysLabelTitle'),
+    daysRemaining: document.getElementById('daysRemaining'),
+    daysUnitLabel: document.getElementById('daysUnitLabel'),
     progressBar: document.getElementById('progressBar'),
-    daysLeftLabel: document.getElementById('daysLeftLabel'),
-    daysUsedLabel: document.getElementById('daysUsedLabel'),
-    receiptBreakdown: document.getElementById('receiptBreakdown'),
-    resaleReceiptBlock: document.getElementById('resaleReceiptBlock'),
-    stampOverlay: document.getElementById('stampOverlay'),
-    resaleRows: document.getElementById('resaleRows'),
-    copyPostBtn: document.getElementById('copyPostBtn'),
-    openCardModalBtn: document.getElementById('openCardModalBtn'),
+    progressText: document.getElementById('progressText'),
+    extraSummaryLine: document.getElementById('extraSummaryLine'),
+    premiumPrefix: document.getElementById('premiumPrefix'),
+    salePrefix: document.getElementById('salePrefix'),
+    premiumInput: document.getElementById('premiumInput'),
+    salePriceInput: document.getElementById('salePriceInput'),
+    feeSettlementLine: document.getElementById('feeSettlementLine'),
+    copyBtn: document.getElementById('copyBtn'),
+    imgBtn: document.getElementById('imgBtn'),
 
     // Split View
     splitBenchRenewBtn: document.getElementById('splitBenchRenewBtn'),
     splitBenchRemBtn: document.getElementById('splitBenchRemBtn'),
-    splitSettleBtn: document.getElementById('splitSettleBtn'),
-    splitSettleText: document.getElementById('splitSettleText'),
+    splitSettleSelect: document.getElementById('splitSettleSelect'),
     splitPriceInput: document.getElementById('splitPriceInput'),
     splitPricePreview: document.getElementById('splitPricePreview'),
     splitCurrencySymbol: document.getElementById('splitCurrencySymbol'),
-    splitCurrencyBtn: document.getElementById('splitCurrencyBtn'),
-    splitCurrencyText: document.getElementById('splitCurrencyText'),
+    splitCurrencyDisplay: document.getElementById('splitCurrencyDisplay'),
+    splitCurrencySelect: document.getElementById('splitCurrencySelect'),
     splitCycleGrid: document.getElementById('splitCycleGrid'),
-    splitCustomCycleToggle: document.getElementById('splitCustomCycleToggle'),
-    splitCustomCycleRow: document.getElementById('splitCustomCycleRow'),
-    splitCustomCycleInput: document.getElementById('splitCustomCycleInput'),
     splitDatesRow: document.getElementById('splitDatesRow'),
     splitDueDate: document.getElementById('splitDueDate'),
-    splitDueDisplay: document.getElementById('splitDueDisplay'),
     splitTradeDate: document.getElementById('splitTradeDate'),
-    splitTradeDisplay: document.getElementById('splitTradeDisplay'),
     splitEqualModeBtn: document.getElementById('splitEqualModeBtn'),
     splitWeightedModeBtn: document.getElementById('splitWeightedModeBtn'),
-    splitEqualBox: document.getElementById('splitEqualBox'),
-    splitWeightedBox: document.getElementById('splitWeightedBox'),
+    splitEqualControls: document.getElementById('splitEqualControls'),
     splitMinusBtn: document.getElementById('splitMinusBtn'),
     splitCountInput: document.getElementById('splitCountInput'),
     splitPlusBtn: document.getElementById('splitPlusBtn'),
+    splitWeightedBox: document.getElementById('splitWeightedBox'),
     splitMembersList: document.getElementById('splitMembersList'),
     addSplitMemberBtn: document.getElementById('addSplitMemberBtn'),
-    splitResultCard: document.getElementById('splitResultCard'),
     splitResultTitle: document.getElementById('splitResultTitle'),
-    splitResultCount: document.getElementById('splitResultCount'),
     splitValSymbol: document.getElementById('splitValSymbol'),
-    splitValInt: document.getElementById('splitValInt'),
-    splitValDec: document.getElementById('splitValDec'),
+    splitFinalValue: document.getElementById('splitFinalValue'),
     splitResultSub: document.getElementById('splitResultSub'),
     splitMemberRows: document.getElementById('splitMemberRows'),
     copyPoolBtn: document.getElementById('copyPoolBtn'),
     openPoolCardBtn: document.getElementById('openPoolCardBtn'),
 
-    // Mobile Sticky Bar
-    stickyValuationBar: document.getElementById('stickyValuationBar'),
-    stickyJumpBtn: document.getElementById('stickyJumpBtn'),
-    stickyAmount: document.getElementById('stickyAmount'),
-    stickyDelta: document.getElementById('stickyDelta'),
-    stickyMeta: document.getElementById('stickyMeta'),
-    stickyCopyBtn: document.getElementById('stickyCopyBtn'),
-    stickyCardBtn: document.getElementById('stickyCardBtn'),
-
-    // Currency Popover
-    currencyPopoverRoot: document.getElementById('currencyPopoverRoot'),
-    currencyBackdrop: document.getElementById('currencyBackdrop'),
-    currencyPanel: document.getElementById('currencyPanel'),
-    currencyPopoverTitle: document.getElementById('currencyPopoverTitle'),
-    refreshRatesBtn: document.getElementById('refreshRatesBtn'),
-    refreshRateIcon: document.getElementById('refreshRateIcon'),
-    currencySearchInput: document.getElementById('currencySearchInput'),
-    customRateRow: document.getElementById('customRateRow'),
-    customRateLabel: document.getElementById('customRateLabel'),
-    popoverCustomRateInput: document.getElementById('popoverCustomRateInput'),
-    restoreLiveRateBtn: document.getElementById('restoreLiveRateBtn'),
-    currencyListBox: document.getElementById('currencyListBox'),
-
-    // Export Modal
-    exportModal: document.getElementById('exportModal'),
-    modalTabCardBtn: document.getElementById('modalTabCardBtn'),
-    modalTabPostBtn: document.getElementById('modalTabPostBtn'),
-    closeModalBtn: document.getElementById('closeModalBtn'),
-    modalPreviewPane: document.getElementById('modalPreviewPane'),
-    modalControlsPane: document.getElementById('modalControlsPane'),
+    // Image Modal
+    imageModal: document.getElementById('imageModal'),
+    closeImageModalBtn: document.getElementById('closeImageModalBtn'),
     svgPreviewHost: document.getElementById('svgPreviewHost'),
-    cardThemeGrid: document.getElementById('cardThemeGrid'),
-    cardOptionsGroup: document.getElementById('cardOptionsGroup'),
-    postFormatSection: document.getElementById('postFormatSection'),
-    postOutputArea: document.getElementById('postOutputArea'),
-    modalCopyPostBtn: document.getElementById('modalCopyPostBtn'),
-    modalDownloadSvgBtn: document.getElementById('modalDownloadSvgBtn'),
-    modalCopyImgBtn: document.getElementById('modalCopyImgBtn'),
-    modalDownloadPngBtn: document.getElementById('modalDownloadPngBtn'),
+    cardThemeDarkBtn: document.getElementById('cardThemeDarkBtn'),
+    cardThemeLightBtn: document.getElementById('cardThemeLightBtn'),
+    cardDailyToggleBtn: document.getElementById('cardDailyToggleBtn'),
+    cardFmtToggleBtn: document.getElementById('cardFmtToggleBtn'),
+    copyMdBtn: document.getElementById('copyMdBtn'),
+    copySvgBtn: document.getElementById('copySvgBtn'),
+    openSvgLink: document.getElementById('openSvgLink'),
+    copyImgBtn: document.getElementById('copyImgBtn'),
+    downloadWebpBtn: document.getElementById('downloadWebpBtn'),
 
     toastPortal: document.getElementById('toastPortal')
 };
 
 window.addEventListener('DOMContentLoaded', () => {
-    initTheme();
-    loadPersistedState();
+    loadState();
+    hydrateQuoteInputsFromState();
     renderAll();
-    bindGlobalEvents();
-    setupStickyObserver();
+    bindEvents();
     initRates();
 });
+
+function hydrateQuoteInputsFromState() {
+    const p = state.valuation.pricing;
+    if (!p || p.askValue === '' || p.askValue === undefined) return;
+    if (p.askMode === 'price') {
+        state.quoteLastEdited = 'sale';
+        els.salePriceInput.value = String(p.askValue);
+    } else if (p.askMode === 'premium_amount') {
+        state.quoteLastEdited = 'premium';
+        els.premiumInput.value = String(p.askValue);
+    }
+}
 
 function debounce(fn, wait = 250) {
     let t = null;
@@ -311,29 +297,60 @@ function showToast(msg) {
     els.toastPortal.textContent = msg;
     els.toastPortal.classList.add('show');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => {
-        els.toastPortal.classList.remove('show');
-    }, 2000);
+    toastTimer = setTimeout(() => els.toastPortal.classList.remove('show'), 2000);
 }
 
-function initTheme() {
-    const saved = localStorage.getItem('theme');
-    const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-    const isDark = saved ? saved === 'dark' : prefersDark;
-    document.documentElement.classList.toggle('dark', isDark);
-}
-
-function toggleTheme() {
-    const isDark = document.documentElement.classList.toggle('dark');
-    localStorage.setItem('theme', isDark ? 'dark' : 'light');
-}
-
-function loadPersistedState() {
-    const savedCardTheme = localStorage.getItem(STORAGE_CARD_THEME_KEY);
-    if (savedCardTheme) {
-        state.cardTheme = resolveCardTheme(savedCardTheme).id;
+function copyText(text, onSuccess) {
+    const fallback = () => {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        let ok = false;
+        try { ok = document.execCommand('copy'); } catch {}
+        document.body.removeChild(ta);
+        if (ok) onSuccess();
+        else showToast('复制失败');
+    };
+    if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(text).then(onSuccess, fallback);
+    } else {
+        fallback();
     }
+}
 
+function flashButtonCopied(btn, restoreText) {
+    const span = btn.querySelector('span');
+    const prev = restoreText ?? (span ? span.textContent : '');
+    btn.classList.add('btn-copied');
+    if (span) span.textContent = '已复制 ✓';
+    clearTimeout(btn._copyTimer);
+    btn._copyTimer = setTimeout(() => {
+        btn.classList.remove('btn-copied');
+        if (span) span.textContent = prev;
+    }, 1500);
+}
+
+function syncDateDisplayEl(input) {
+    const display = input?.parentElement?.querySelector('.date-display-value');
+    if (display) display.textContent = formatDateDisplay(input.value);
+}
+
+function adjustSymbolPadding(inputEl, symEl) {
+    if (!inputEl || !symEl) return;
+    requestAnimationFrame(() => {
+        const symRect = symEl.getBoundingClientRect();
+        const inputRect = inputEl.getBoundingClientRect();
+        if (symRect.width > 0 && inputRect.width > 0) {
+            inputEl.style.paddingLeft = `${Math.max(32, Math.ceil(symRect.right - inputRect.left + 7))}px`;
+        }
+    });
+}
+
+function loadState() {
     const decoded = decodeStateFromQuery(window.location.search, getNowUTC8());
     if (decoded) {
         if (decoded.activeTab === 'split' && decoded.split) {
@@ -345,36 +362,15 @@ function loadPersistedState() {
             state.activeTab = 'valuation';
             const base = makeDefaultValuationState();
             const machines = decoded.valuation.machines.map((m, idx) =>
-                makeMachine({
-                    ...m,
-                    specOpen: Boolean(m.name || m.tags?.length || Object.values(m.hw || {}).some(Boolean)),
-                    moreCycleOpen: m.cycle > 1095 || ![30, 90, 180, 365, 730, 1095].includes(Number(m.cycle)),
-                    collapsed: decoded.valuation.machines.length > 2 && idx > 0
-                })
+                makeMachine({ ...m, collapsed: decoded.valuation.machines.length > 2 && idx > 0 })
             );
-            state.valuation = {
-                ...base,
-                ...decoded.valuation,
-                machines,
-                resaleOpen: Boolean(
-                    decoded.valuation.pricing?.askValue ||
-                    decoded.valuation.pricing?.scope === 'per_machine' ||
-                    decoded.valuation.fees?.credit ||
-                    decoded.valuation.fees?.pushFee ||
-                    decoded.valuation.fees?.escrowPct
-                ),
-                feesOpen: Boolean(
-                    decoded.valuation.fees?.credit ||
-                    decoded.valuation.fees?.pushFee ||
-                    decoded.valuation.fees?.escrowPct
-                )
-            };
-            if (decoded.cardTheme) state.cardTheme = resolveCardTheme(decoded.cardTheme).id;
-            state.cardOptions.dailyAutoUpdate = decoded.dailyAutoUpdate;
-            state.cardOptions.showOriginalPrice = decoded.showOriginalPrice;
-            state.cardOptions.showSpecs = decoded.showSpecs;
-            state.cardOptions.showDetails = decoded.showDetails;
-            state.cardOptions.showRates = decoded.showRates;
+            state.valuation = { ...base, ...decoded.valuation, machines };
+            state.quoteLastEdited = decoded.valuation.pricing?.askMode === 'premium_amount' ? 'premium' : 'sale';
+            const hasSpecs = Boolean(machines[0]?.name || machines[0]?.tags?.length || Object.values(machines[0]?.hw || {}).some(Boolean));
+            const hasFees = Boolean(decoded.valuation.fees?.credit || decoded.valuation.fees?.pushFee || decoded.valuation.fees?.escrowPct);
+            state.specOpen = hasSpecs;
+            state.feesOpen = hasFees;
+            state.moreOpen = hasSpecs || hasFees || machines[0]?.hasDiffRenewal || Boolean(decoded.valuation.useExactTime);
             return;
         }
     }
@@ -389,32 +385,12 @@ function loadPersistedState() {
                     ...parsed,
                     machines: parsed.machines.slice(0, 20).map((m) => makeMachine(m))
                 };
-            }
-        } else {
-            // Migrate v2.0.0 localStorage entry seamlessly
-            const legacyRaw = localStorage.getItem(STORAGE_LEGACY_V2_KEY);
-            if (legacyRaw) {
-                const wrapper = JSON.parse(legacyRaw);
-                const payload = wrapper?.value ? JSON.parse(wrapper.value) : null;
-                if (payload) {
-                    const m = makeMachine({
-                        id: 'm1',
-                        price: payload.price || '',
-                        currency: CURRENCY_SYMBOLS[payload.currency] ? payload.currency : 'USD',
-                        cycle: Number(payload.cycle) || 365,
-                        dueDate: payload.dueDate || addDaysISO(getNowUTC8().date, 365),
-                        rate: payload.customRateOverride ? (payload.customRate || '') : ''
-                    });
-                    state.valuation.machines = [m];
-                    if (payload.customRateOverride && payload.customRate && m.currency !== 'CNY') {
-                        state.valuation.customRates[m.currency] = payload.customRate;
-                    }
+                if (state.valuation.pricing?.askMode === 'price' && state.valuation.pricing.askValue !== '') {
+                    state.quoteLastEdited = 'sale';
                 }
             }
         }
-    } catch {
-        // Ignore corrupted local storage
-    }
+    } catch {}
 
     try {
         const rawSplit = localStorage.getItem(STORAGE_SPLIT_KEY);
@@ -424,19 +400,14 @@ function loadPersistedState() {
                 state.split = { ...makeDefaultSplitState(), ...parsed };
             }
         }
-    } catch {
-        // Ignore corrupted local storage
-    }
+    } catch {}
 }
 
 function persistState() {
     try {
         localStorage.setItem(STORAGE_VAL_KEY, JSON.stringify(state.valuation));
         localStorage.setItem(STORAGE_SPLIT_KEY, JSON.stringify(state.split));
-        localStorage.setItem(STORAGE_CARD_THEME_KEY, state.cardTheme);
-    } catch {
-        // Storage quota ignored
-    }
+    } catch {}
 }
 
 async function initRates() {
@@ -446,19 +417,18 @@ async function initRates() {
             const parsed = JSON.parse(cachedRaw);
             if (parsed?.expiresAt > Date.now() && parsed?.rates) {
                 state.ratesInfo = parsed;
-                updateNavRatePill();
+                syncRateInputFromState();
                 recalculateAndRenderResults();
                 return;
             }
         }
-    } catch {
-        // ignore cache error
-    }
+    } catch {}
     await refreshLiveRates(false);
 }
 
 async function refreshLiveRates(showFeedback = true) {
-    els.refreshRateIcon?.classList.add('spin');
+    els.refreshIcon.classList.add('spin');
+    els.apiRateDisplay.textContent = '刷新中';
     try {
         let next = null;
         try {
@@ -468,13 +438,9 @@ async function refreshLiveRates(showFeedback = true) {
             clearTimeout(timer);
             if (res.ok) {
                 const json = await res.json();
-                if (json?.rates && !json.isFallback) {
-                    next = json;
-                }
+                if (json?.rates && !json.isFallback) next = json;
             }
-        } catch {
-            // Fall through to client-side sources
-        }
+        } catch {}
 
         if (!next) {
             next = await fetchBestRates({ timeoutMs: 4000 });
@@ -482,1355 +448,942 @@ async function refreshLiveRates(showFeedback = true) {
 
         if (next) {
             state.ratesInfo = next;
-            try {
-                localStorage.setItem(
-                    STORAGE_RATES_KEY,
-                    JSON.stringify({ ...next, expiresAt: Date.now() + 12 * 3600_000 })
-                );
-            } catch {
-                // ignore
+            if (showFeedback) {
+                // 手动刷新时清除当前币种手动覆写，恢复最新实时汇率
+                const cur = state.valuation.machines[0]?.currency || 'USD';
+                delete state.valuation.customRates[cur];
+                if (state.valuation.machines[0]) state.valuation.machines[0].rate = '';
             }
+            try {
+                localStorage.setItem(STORAGE_RATES_KEY, JSON.stringify({ ...next, expiresAt: Date.now() + 12 * 3600_000 }));
+            } catch {}
             if (showFeedback) showToast('汇率已更新');
         } else if (showFeedback) {
             showToast('汇率暂不可用，使用参考汇率');
         }
     } finally {
-        els.refreshRateIcon?.classList.remove('spin');
-        updateNavRatePill();
+        els.refreshIcon.classList.remove('spin');
+        els.apiRateDisplay.textContent = '汇率刷新';
+        syncRateInputFromState();
         recalculateAndRenderResults();
-        if (!els.currencyPopoverRoot.classList.contains('hidden')) {
-            renderCurrencyPopoverList();
-        }
     }
 }
 
-function getPrimaryWatchCurrency() {
-    if (state.activeTab === 'split') {
-        return state.split.currency === 'CNY' ? 'USD' : state.split.currency;
+function syncRateInputFromState() {
+    const primary = state.valuation.machines[0] || makeMachine();
+    const code = primary.currency || 'USD';
+    const rate = getEffectiveRate(code, state.ratesInfo.rates, {
+        ...state.valuation.customRates,
+        ...(primary.rate ? { [code]: primary.rate } : {})
+    });
+    els.rateFieldLabel.textContent = code === 'CNY' ? 'CNY 汇率' : `${code} 汇率`;
+    if (document.activeElement !== els.customRate) {
+        els.customRate.value = rate.toFixed(4);
     }
-    const first = state.valuation.machines[0]?.currency || 'USD';
-    return first === 'CNY' ? 'USD' : first;
-}
-
-function updateNavRatePill() {
-    const code = getPrimaryWatchCurrency();
-    const hasCustom = Boolean(state.valuation.customRates[code]);
-    const rate = getEffectiveRate(code, state.ratesInfo.rates, state.valuation.customRates);
-
-    els.navRateCompact.textContent = `${code} ${rate.toFixed(2)}`;
-    els.navRateFull.textContent = `1 ${code} ≈ ¥${rate.toFixed(4)}`;
-
-    els.rateStatusDot.classList.remove('bg-emerald-500', 'bg-amber-500', 'bg-rose-500');
-    if (hasCustom) {
-        els.rateStatusDot.classList.add('bg-amber-500');
-    } else if (state.ratesInfo.isFallback) {
-        els.rateStatusDot.classList.add('bg-rose-500');
-    } else {
-        els.rateStatusDot.classList.add('bg-emerald-500');
-    }
+    els.customRate.disabled = code === 'CNY';
 }
 
 function switchTab(tab) {
     state.activeTab = tab === 'split' ? 'split' : 'valuation';
     const isVal = state.activeTab === 'valuation';
-
     els.tabValuationBtn.setAttribute('aria-selected', String(isVal));
     els.tabSplitBtn.setAttribute('aria-selected', String(!isVal));
     els.valuationView.classList.toggle('hidden', !isVal);
     els.splitView.classList.toggle('hidden', isVal);
-
-    updateNavRatePill();
     recalculateAndRenderResults();
-    setupStickyObserver();
 }
 
 function renderAll() {
     switchTab(state.activeTab);
     renderMachinesList();
-    renderResaleControls();
+    renderMoreDrawerControls();
     renderSplitForm();
-    updateNavRatePill();
+    syncRateInputFromState();
     recalculateAndRenderResults();
 }
 
-function formatCollapsedSummary(m) {
-    const name = m.name || '未命名';
-    const sym = CURRENCY_SYMBOLS[m.currency] || m.currency;
-    const priceStr = m.price !== '' ? `${sym}${m.price}` : '--';
-    const cycleObj = CYCLE_OPTIONS.find((c) => c.days === Number(m.cycle));
-    const cycleStr = cycleObj ? cycleObj.label : `${m.cycle}天`;
-    const dueUtc = parseDateUTC(m.dueDate);
-    const tradeUtc = parseDateUTC(state.valuation.tradeDate);
-    const diff = dueUtc !== null && tradeUtc !== null
-        ? Math.max(0, Math.round((dueUtc - tradeUtc) / 86_400_000))
-        : 0;
-    return `${name} · ${priceStr}/${cycleStr} · ${diff}天`;
+function renderCycleButtonsHtml(selectedDays, idx) {
+    return MAIN_CYCLES.map((opt) => {
+        const theme = getCycleTheme(opt.days);
+        const active = Number(selectedDays) === opt.days;
+        return `<button type="button" data-action="set-cycle" data-idx="${idx}" data-days="${opt.days}" aria-pressed="${active ? 'true' : 'false'}" class="cycle-btn" style="--cycle-light:${theme.light};--cycle-dark:${theme.dark}">${opt.label}</button>`;
+    }).join('');
 }
 
 function renderMachinesList() {
     const machines = state.valuation.machines;
     const isMulti = machines.length >= 2;
+    const settleCode = state.valuation.settleCurrency;
+    const settleSym = CURRENCY_SYMBOLS[settleCode] || settleCode;
     els.addMachineBottomBtn.classList.toggle('hidden', !isMulti);
 
     els.machinesContainer.innerHTML = machines.map((m, index) => {
         const sym = CURRENCY_SYMBOLS[m.currency] || m.currency;
-        const primaryCycles = m.moreCycleOpen ? CYCLE_OPTIONS : CYCLE_OPTIONS.slice(0, 6);
-        const isPresetCycle = CYCLE_OPTIONS.some((c) => c.days === Number(m.cycle));
+        const customMap = { ...state.valuation.customRates, ...(m.rate ? { [m.currency]: m.rate } : {}) };
+        const previewVal = roundCents(convertCurrency(Number(m.price) || 0, m.currency, settleCode, state.ratesInfo.rates, customMap));
+        const previewText = settleCode === 'CNY' ? `≈${previewVal.toFixed(2)}元` : `≈${settleSym}${previewVal.toFixed(2)}`;
+
         const dueUtc = parseDateUTC(m.dueDate);
         const tradeUtc = parseDateUTC(state.valuation.tradeDate);
         const currentDiffDays = dueUtc !== null && tradeUtc !== null
             ? Math.max(0, Math.round((dueUtc - tradeUtc) / 86_400_000))
             : 0;
 
-        const specSummary = [m.name, m.hw?.cpu, m.hw?.mem, m.tags?.[0]].filter(Boolean).join(' · ');
-        const hasSpecs = Boolean(specSummary);
-        const perMachinePricing = isMulti && state.valuation.pricing.scope === 'per_machine';
-
-        const headerHtml = isMulti
-            ? `<div class="h-9 flex items-center justify-between gap-2 pb-2 mb-2 border-b border-[#E5E0D5] dark:border-zinc-800">
-                    <button type="button" data-action="toggle-collapse" data-idx="${index}" class="min-w-0 flex-1 flex items-center gap-2 text-left">
-                        <svg class="w-3.5 h-3.5 text-stone-400 shrink-0 transition-transform ${m.collapsed ? '-rotate-90' : ''}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
-                        <span class="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-400 font-mono text-[11px] font-bold shrink-0">#${String(index + 1).padStart(2, '0')}</span>
-                        <span class="text-xs font-mono tabular-nums text-stone-600 dark:text-zinc-300 truncate">${escapeXml(formatCollapsedSummary(m))}</span>
-                    </button>
-                    <div class="flex items-center gap-1 shrink-0">
-                        <button type="button" data-action="duplicate-machine" data-idx="${index}" class="h-7 px-2 rounded text-[11px] font-semibold text-stone-500 dark:text-zinc-400 hover:text-amber-600 dark:hover:text-amber-400">复制</button>
-                        <button type="button" data-action="remove-machine" data-idx="${index}" class="h-7 px-2 rounded text-[11px] font-semibold text-stone-500 dark:text-zinc-400 hover:text-red-600 dark:hover:text-rose-400">删除</button>
-                    </div>
-               </div>`
-            : '';
-
-        const topChipsHtml = `
-            <div class="flex items-center justify-between gap-2">
-                <button type="button" data-action="toggle-spec" data-idx="${index}"
-                        class="h-7 px-2.5 rounded-md text-xs font-medium inline-flex items-center gap-1.5 transition-colors ${hasSpecs
-                            ? 'border border-amber-500/50 bg-amber-500/10 text-amber-700 dark:text-amber-400'
-                            : 'border border-dashed border-[#DED8CC] dark:border-zinc-700 text-stone-500 dark:text-zinc-400 hover:border-amber-500 hover:text-amber-600'}">
-                    <span class="truncate max-w-[200px]">${escapeXml(hasSpecs ? specSummary : '+ 备注 / 配置')}</span>
-                    <svg class="w-3 h-3 shrink-0 transition-transform ${m.specOpen ? 'rotate-180' : ''}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+        const multiHeader = isMulti ? `
+            <div class="flex items-center justify-between gap-2 pb-2 mb-2.5 border-b border-slate-200/70 dark:border-white/10">
+                <button type="button" data-action="toggle-collapse" data-idx="${index}" class="min-w-0 flex-1 flex items-center gap-2 text-left">
+                    <svg class="w-3.5 h-3.5 text-slate-400 shrink-0 transition-transform ${m.collapsed ? '-rotate-90' : ''}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                    <span class="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-600 dark:text-amber-400 text-[11px] font-bold shrink-0">#${String(index + 1).padStart(2, '0')}</span>
+                    <span class="text-xs text-slate-600 dark:text-zinc-300 truncate">${escapeXml(m.name || `服务器 ${index + 1}`)} · ${escapeXml(sym)}${escapeXml(m.price || '0')} · ${currentDiffDays}天</span>
                 </button>
-                ${!isMulti ? `<button type="button" data-action="add-machine" class="h-7 px-2.5 rounded-md border border-dashed border-[#DED8CC] dark:border-zinc-700 text-xs font-medium text-stone-500 dark:text-zinc-400 hover:border-amber-500 hover:text-amber-600 dark:hover:text-amber-400 transition-colors">+ 添加机器</button>` : ''}
-            </div>
-        `;
-
-        const specDrawerHtml = `
-            <div class="collapse-grid" data-open="${m.specOpen ? 'true' : 'false'}">
-                <div class="collapse-inner">
-                    <div class="pt-2.5 space-y-2.5">
-                        <input type="text" list="vendorPresetList" data-field="name" data-idx="${index}" value="${escapeXml(m.name)}" maxlength="32" placeholder="机器名称"
-                               class="w-full h-9 px-3 rounded-lg border border-[#DED8CC] dark:border-zinc-800 bg-white dark:bg-[#0B0B0E] text-xs font-medium text-stone-900 dark:text-zinc-100 focus:border-amber-500 outline-none">
-                        <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
-                            <input type="text" data-hw="cpu" data-idx="${index}" value="${escapeXml(m.hw?.cpu || '')}" maxlength="12" placeholder="CPU 2C" class="h-9 px-2.5 rounded-lg border border-[#DED8CC] dark:border-zinc-800 bg-white dark:bg-[#0B0B0E] text-xs font-mono text-stone-900 dark:text-zinc-100 focus:border-amber-500 outline-none">
-                            <input type="text" data-hw="mem" data-idx="${index}" value="${escapeXml(m.hw?.mem || '')}" maxlength="12" placeholder="内存 2G" class="h-9 px-2.5 rounded-lg border border-[#DED8CC] dark:border-zinc-800 bg-white dark:bg-[#0B0B0E] text-xs font-mono text-stone-900 dark:text-zinc-100 focus:border-amber-500 outline-none">
-                            <input type="text" data-hw="disk" data-idx="${index}" value="${escapeXml(m.hw?.disk || '')}" maxlength="16" placeholder="硬盘 40G" class="h-9 px-2.5 rounded-lg border border-[#DED8CC] dark:border-zinc-800 bg-white dark:bg-[#0B0B0E] text-xs font-mono text-stone-900 dark:text-zinc-100 focus:border-amber-500 outline-none">
-                            <input type="text" data-hw="traffic" data-idx="${index}" value="${escapeXml(m.hw?.traffic || '')}" maxlength="16" placeholder="流量 1TB" class="h-9 px-2.5 rounded-lg border border-[#DED8CC] dark:border-zinc-800 bg-white dark:bg-[#0B0B0E] text-xs font-mono text-stone-900 dark:text-zinc-100 focus:border-amber-500 outline-none">
-                            <input type="text" data-hw="bw" data-idx="${index}" value="${escapeXml(m.hw?.bw || '')}" maxlength="12" placeholder="带宽 1Gbps" class="col-span-2 sm:col-span-1 h-9 px-2.5 rounded-lg border border-[#DED8CC] dark:border-zinc-800 bg-white dark:bg-[#0B0B0E] text-xs font-mono text-stone-900 dark:text-zinc-100 focus:border-amber-500 outline-none">
-                        </div>
-                        <div class="flex flex-wrap items-center gap-1.5">
-                            ${ROUTE_TAG_PRESETS.map((tag) => {
-                                const active = m.tags?.includes(tag);
-                                return `<button type="button" data-action="toggle-tag" data-idx="${index}" data-tag="${escapeXml(tag)}"
-                                                class="h-7 px-2.5 rounded-full text-[11px] font-semibold border transition-colors ${active
-                                                    ? 'bg-amber-600 border-amber-600 text-white dark:bg-amber-500 dark:border-amber-500 dark:text-zinc-950'
-                                                    : 'bg-[#FAF9F5] border-[#DED8CC] text-stone-600 dark:bg-[#0B0B0E] dark:border-zinc-800 dark:text-zinc-400 hover:border-amber-500'}">${escapeXml(tag)}</button>`;
-                            }).join('')}
-                            ${(m.tags || []).filter((t) => !ROUTE_TAG_PRESETS.includes(t)).map((tag) => `
-                                <button type="button" data-action="toggle-tag" data-idx="${index}" data-tag="${escapeXml(tag)}"
-                                        class="h-7 px-2.5 rounded-full text-[11px] font-semibold bg-amber-600 border border-amber-600 text-white dark:bg-amber-500 dark:border-amber-500 dark:text-zinc-950">${escapeXml(tag)} ×</button>
-                            `).join('')}
-                            <div class="inline-flex items-center">
-                                <input type="text" data-custom-tag-idx="${index}" maxlength="14" placeholder="+ 标签"
-                                       class="w-20 h-7 px-2 rounded-full border border-dashed border-[#DED8CC] dark:border-zinc-700 bg-transparent text-[11px] text-stone-700 dark:text-zinc-300 focus:border-amber-500 outline-none">
-                            </div>
-                        </div>
-                    </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                    <button type="button" data-action="duplicate-machine" data-idx="${index}" class="text-[11px] text-slate-500 dark:text-zinc-400 hover:text-amber-500">复制</button>
+                    <button type="button" data-action="remove-machine" data-idx="${index}" class="text-[11px] text-slate-500 dark:text-zinc-400 hover:text-rose-500">删除</button>
                 </div>
-            </div>
-        `;
+            </div>` : '';
 
-        const settleCode = state.valuation.settleCurrency;
-        const settleSym = CURRENCY_SYMBOLS[settleCode] || settleCode;
-        const customMap = { ...state.valuation.customRates };
-        if (m.rate) customMap[m.currency] = m.rate;
-        const priceNum = Number(m.price) || 0;
-        const convertedPreview = roundCents(convertCurrency(priceNum, m.currency, settleCode, state.ratesInfo.rates, customMap));
+        const body = m.collapsed ? '' : `
+            <div class="space-y-3 md:space-y-5">
+                ${isMulti ? `
+                <input type="text" data-field="name" data-idx="${index}" list="vendorPresetList" value="${escapeXml(m.name)}" maxlength="32" placeholder="机器名称（可选）"
+                       class="glass-input w-full h-8 px-2.5 text-xs font-medium">` : ''}
 
-        const bodyHtml = m.collapsed ? '' : `
-            <div class="space-y-3.5">
-                ${topChipsHtml}
-                ${specDrawerHtml}
-
-                <div class="flex gap-3">
-                    <div class="w-[62%]">
-                        <div class="flex items-center justify-between mb-1.5 h-4">
-                            <label class="text-xs font-bold text-stone-600 dark:text-zinc-400">${m.hasDiffRenewal ? '购买价格' : '续费金额'}</label>
-                            <span data-preview-idx="${index}" class="text-[11px] font-mono tabular-nums text-[#8C857B] dark:text-zinc-500">≈ ${escapeXml(settleSym)}${convertedPreview.toFixed(2)}</span>
+                <div class="flex flex-row gap-3 md:gap-6">
+                    <div class="w-1/2 group">
+                        <div class="flex justify-between items-end mb-1 md:mb-2 h-4">
+                            <label class="text-[10px] md:text-xs text-slate-500 dark:text-zinc-500 uppercase font-bold group-focus-within:text-amber-500 leading-none transition-colors flex items-center gap-1">
+                                <svg class="field-icon icon-renewal w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                                    <path d="M17.9,2.6c-1-1.1-2.7-1.6-5-1.6H6.3C5.8,1,5.4,1.3,5.4,1.8L2.6,19c-0.1,0.3,0.2,0.7,0.6,0.7h4.1l1-6.3c0.1-0.5,0.5-0.8,0.9-0.8h1.9c3.8,0,6.7-1.5,7.6-6c0-0.1,0.1-0.3,0.1-0.4C19,4.7,18.8,3.6,17.9,2.6 M19.7,7.2c0,0.1-0.1,0.2-0.1,0.4c-0.9,4.4-3.8,6-7.6,6h-1.9c-0.5,0-0.8,0.3-0.9,0.8l-1,6.3l-0.3,1.8c0,0.3,0.2,0.6,0.5,0.6h3.4c0.4,0,0.7-0.3,0.8-0.7l0.6-4.3c0.1-0.4,0.4-0.7,0.8-0.7h0.6c3.3,0,5.9-1.3,6.7-5.2c0.3-1.6,0.2-3-0.7-3.9C20.3,7.7,20,7.4,19.7,7.2"/>
+                                </svg>
+                                ${m.hasDiffRenewal ? '首购' : '续费'}
+                            </label>
+                            <span data-preview-idx="${index}" class="text-[10px] md:text-xs text-slate-400 dark:text-zinc-500 font-bold leading-none whitespace-nowrap mr-0.5 tabular-nums">${escapeXml(previewText)}</span>
                         </div>
                         <div class="relative">
-                            <span class="absolute left-3 top-1/2 -translate-y-1/2 text-base font-mono text-[#8C857B] dark:text-zinc-500 pointer-events-none">${escapeXml(sym)}</span>
-                            <input type="number" data-field="price" data-idx="${index}" value="${escapeXml(m.price)}" min="0" step="0.01" inputmode="decimal" placeholder="0.00"
-                                   class="w-full h-10 md:h-11 pl-9 pr-3 rounded-lg border border-[#DED8CC] dark:border-zinc-800 bg-white dark:bg-[#0B0B0E] text-base md:text-lg font-mono font-semibold text-stone-900 dark:text-zinc-100 focus:border-amber-500 outline-none transition-colors">
+                            <span data-sym-idx="${index}" class="symbol-display absolute left-3 md:left-4 top-1/2 -translate-y-1/2 text-slate-400 dark:text-zinc-500 font-medium text-base md:text-lg z-10 pointer-events-none">${escapeXml(sym)}</span>
+                            <input type="number" data-field="price" data-idx="${index}" value="${escapeXml(m.price)}" step="0.01" min="0" inputmode="decimal" placeholder="0.00"
+                                   class="glass-input w-full h-10 md:h-12 pl-8 md:pl-10 pr-2.5 md:pr-4 text-base md:text-xl font-medium">
                         </div>
                     </div>
 
-                    <div class="w-[38%]">
-                        <div class="flex items-center justify-between mb-1.5 h-4">
-                            <span class="text-xs font-bold text-stone-600 dark:text-zinc-400">币种</span>
+                    <div class="w-1/2 group">
+                        <div class="flex justify-between items-end mb-1 md:mb-2 h-4">
+                            <label class="text-[10px] md:text-xs text-slate-500 dark:text-zinc-500 uppercase font-bold group-focus-within:text-amber-500 leading-none transition-colors flex items-center gap-1">
+                                <svg class="field-icon icon-currency w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                                    <path fill-rule="evenodd" clip-rule="evenodd" d="M1.5 12C1.5 6.20101 6.20101 1.5 12 1.5C17.799 1.5 22.5 6.20101 22.5 12C22.5 17.799 17.799 22.5 12 22.5C6.20101 22.5 1.5 17.799 1.5 12ZM9.75 9.75C9.75 9.39934 9.93156 9.04321 10.3279 8.74936C10.7277 8.45299 11.3164 8.25 12 8.25C12.6836 8.25 13.2723 8.45299 13.6721 8.74936C14.0684 9.04321 14.25 9.39934 14.25 9.75C14.25 10.1642 14.5858 10.5 15 10.5C15.4142 10.5 15.75 10.1642 15.75 9.75C15.75 8.82566 15.2566 8.05679 14.5654 7.54439C14.059 7.16898 13.4315 6.91574 12.75 6.80828V6C12.75 5.58579 12.4142 5.25 12 5.25C11.5858 5.25 11.25 5.58579 11.25 6V6.80828C10.5685 6.91574 9.94095 7.16898 9.43458 7.54439C8.74344 8.05679 8.25 8.82566 8.25 9.75C8.25 10.6743 8.74344 11.4432 9.43458 11.9556C10.1223 12.4655 11.0336 12.75 12 12.75C12.6836 12.75 13.2723 12.953 13.6721 13.2494C14.0684 13.5432 14.25 13.8993 14.25 14.25C14.25 14.6007 14.0684 14.9568 13.6721 15.2506C13.2723 15.547 12.6836 15.75 12 15.75C11.3164 15.75 10.7277 15.547 10.3279 15.2506C9.93156 14.9568 9.75 14.6007 9.75 14.25C9.75 13.8358 9.41421 13.5 9 13.5C8.58579 13.5 8.25 13.8358 8.25 14.25C8.25 15.1743 8.74344 15.9432 9.43458 16.4556C9.94095 16.831 10.5685 17.0843 11.25 17.1917V18C11.25 18.4142 11.5858 18.75 12 18.75C12.4142 18.75 12.75 18.4142 12.75 18V17.1917C13.4315 17.0843 14.059 16.831 14.5654 16.4556C15.2566 15.9432 15.75 15.1743 15.75 14.25C15.75 13.3257 15.2566 12.5568 14.5654 12.0444C13.8777 11.5345 12.9664 11.25 12 11.25C11.3164 11.25 10.7277 11.047 10.3279 10.7506C9.93156 10.4568 9.75 10.1007 9.75 9.75Z"/>
+                                </svg>
+                                币种
+                            </label>
                         </div>
-                        <button type="button" data-action="pick-machine-currency" data-idx="${index}" role="combobox"
-                                class="w-full h-10 md:h-11 px-3 rounded-lg border border-[#DED8CC] dark:border-zinc-800 bg-white dark:bg-[#0B0B0E] text-sm font-mono font-semibold text-stone-900 dark:text-zinc-100 flex items-center justify-between hover:border-amber-500/60 transition-colors">
-                            <span class="truncate">${escapeXml(m.currency)}</span>
-                            <svg class="w-3.5 h-3.5 text-stone-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
-                        </button>
+                        <div class="relative select-wrapper">
+                            <div class="glass-input glass-select-face w-full h-10 md:h-12 pl-3 md:pl-4 pr-8 text-sm md:text-base font-medium flex items-center justify-between pointer-events-none">
+                                <span data-cur-display="${index}" class="truncate">${escapeXml(CURRENCY_LABEL_MAP[m.currency] || m.currency)}</span>
+                                <svg class="w-3.5 h-3.5 text-slate-400 dark:text-zinc-500 shrink-0 absolute right-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                            </div>
+                            <select data-field="currency" data-idx="${index}" aria-label="币种"
+                                    class="absolute inset-0 w-full h-full opacity-0 cursor-pointer">
+                                ${CURRENCY_OPTIONS_HTML}
+                            </select>
+                        </div>
                     </div>
-                </div>
-
-                <div class="flex items-center justify-between -mt-2">
-                    <span class="text-[11px] font-mono text-[#8C857B] dark:text-zinc-500">${m.rate ? `1 ${m.currency} = ¥${Number(m.rate).toFixed(4)}` : ''}</span>
-                    <button type="button" role="switch" aria-checked="${m.hasDiffRenewal ? 'true' : 'false'}" data-action="toggle-diff-renew" data-idx="${index}"
-                            class="text-[11px] font-semibold transition-colors ${m.hasDiffRenewal ? 'text-amber-600 dark:text-amber-400' : 'text-[#8C857B] dark:text-zinc-500 hover:text-amber-500'}">
-                        续费价不同
-                    </button>
                 </div>
 
                 ${m.hasDiffRenewal ? `
                 <div class="flex items-center gap-3">
-                    <label class="text-xs font-bold text-stone-600 dark:text-zinc-400 shrink-0">续费价格</label>
+                    <span class="text-[11px] font-bold text-slate-500 dark:text-zinc-400 shrink-0">续费价格</span>
                     <div class="relative flex-1">
-                        <span class="absolute left-3 top-1/2 -translate-y-1/2 text-sm font-mono text-[#8C857B] dark:text-zinc-500 pointer-events-none">${escapeXml(sym)}</span>
+                        <span class="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-slate-400 dark:text-zinc-500 pointer-events-none">${escapeXml(sym)}</span>
                         <input type="number" data-field="renewPrice" data-idx="${index}" value="${escapeXml(m.renewPrice)}" min="0" step="0.01" inputmode="decimal" placeholder="0.00"
-                               class="w-full h-9 pl-8 pr-3 rounded-lg border border-[#DED8CC] dark:border-zinc-800 bg-white dark:bg-[#0B0B0E] text-sm font-mono font-semibold text-stone-900 dark:text-zinc-100 focus:border-amber-500 outline-none">
+                               class="glass-input w-full h-9 pl-8 pr-3 text-sm font-medium">
                     </div>
                 </div>` : ''}
 
                 <div>
-                    <div class="flex items-center justify-between mb-1.5">
-                        <span class="text-xs font-bold text-stone-600 dark:text-zinc-400">付款周期</span>
-                        <button type="button" data-action="toggle-more-cycle" data-idx="${index}"
-                                class="text-[11px] font-medium text-[#8C857B] dark:text-zinc-500 hover:text-amber-500">
-                            ${m.moreCycleOpen ? '收起周期' : '更多 / 自定义'}
-                        </button>
+                    <div class="text-[10px] md:text-xs text-slate-500 dark:text-zinc-500 uppercase font-bold mb-1.5 md:mb-2 flex items-center gap-1">
+                        <svg class="field-icon icon-cycle w-3.5 h-3.5 shrink-0" viewBox="0 0 64 64" fill="currentColor" aria-hidden="true">
+                            <path d="M32,0C14.328,0,0,14.328,0,32s14.328,32,32,32s32-14.328,32-32S49.672,0,32,0z M42.844,42.844c-1.566,1.566-4.168,1.488-5.734-0.078l-7.934-7.934c-0.371-0.367-0.664-0.812-0.867-1.305C28.105,33.039,28,32.523,28,32V16c0-2.211,1.789-4,4-4s4,1.789,4,4v14.344l6.859,6.859C44.426,38.77,44.406,41.281,42.844,42.844z"/>
+                        </svg>
+                        付款周期
                     </div>
-                    <div class="grid grid-cols-3 sm:grid-cols-6 gap-1.5 md:gap-2">
-                        ${primaryCycles.map((opt) => {
-                            const active = Number(m.cycle) === opt.days;
-                            return `<button type="button" data-action="set-cycle" data-idx="${index}" data-days="${opt.days}"
-                                            class="h-9 md:h-10 rounded-lg border text-xs transition-all ${active
-                                                ? 'bg-amber-600 border-amber-600 text-white font-semibold dark:bg-amber-500 dark:border-amber-500 dark:text-zinc-950 font-bold'
-                                                : 'bg-[#F3EFE6] border-[#DED8CC] text-stone-600 hover:bg-[#EAE4D7] dark:bg-[#0B0B0E] dark:border-zinc-800 dark:text-zinc-400 dark:hover:border-zinc-600'}">${opt.label}</button>`;
-                        }).join('')}
+                    <div class="grid grid-cols-3 sm:grid-cols-6 gap-1.5 md:gap-3" data-cycle-group="${index}">
+                        ${renderCycleButtonsHtml(m.cycle, index)}
                     </div>
-                    ${m.moreCycleOpen ? `
-                    <div class="mt-2 flex items-center gap-2">
-                        <input type="number" data-field="customCycle" data-idx="${index}" value="${!isPresetCycle ? escapeXml(String(m.cycle)) : ''}" min="1" max="3650" placeholder="自定义天数"
-                               class="w-32 h-9 px-2.5 rounded-lg border border-[#DED8CC] dark:border-zinc-800 bg-white dark:bg-[#0B0B0E] text-xs font-mono text-stone-900 dark:text-zinc-100 focus:border-amber-500 outline-none">
-                        <span class="text-xs text-stone-500 dark:text-zinc-400">天</span>
-                    </div>` : ''}
                 </div>
 
-                <div class="grid grid-cols-2 gap-3">
-                    <div>
-                        <div class="flex items-center justify-between mb-1.5 h-5 gap-1">
-                            <span class="text-xs font-bold text-stone-600 dark:text-zinc-400 truncate">${m.daysInputMode ? '剩余天数' : '到期日期'}</span>
-                            <div class="flex items-center gap-1 shrink-0">
-                                ${index === 0 ? `<button type="button" data-action="toggle-exact-time" class="h-5 px-1.5 rounded text-[10px] font-semibold border transition-colors ${state.valuation.useExactTime ? 'border-amber-500 text-amber-600 dark:text-amber-400 bg-amber-500/10' : 'border-[#DED8CC] dark:border-zinc-700 text-[#8C857B] dark:text-zinc-500'}">时分</button>` : ''}
-                                <button type="button" data-action="toggle-days-mode" data-idx="${index}" class="h-5 px-1.5 rounded text-[10px] font-semibold border border-[#DED8CC] dark:border-zinc-700 text-[#8C857B] dark:text-zinc-400 hover:border-amber-500 hover:text-amber-500">
-                                    ${m.daysInputMode ? '⇄ 日期' : '⇄ 天数'}
-                                </button>
-                            </div>
+                <div class="flex flex-row gap-3 md:gap-6">
+                    <div class="w-1/2 min-w-0 group">
+                        <div class="flex items-center justify-between mb-1 md:mb-2">
+                            <label class="text-[10px] md:text-xs text-slate-500 dark:text-zinc-500 uppercase font-bold flex items-center gap-1 group-focus-within:text-amber-500 transition-colors">
+                                <svg class="field-icon icon-due-date w-3.5 h-3.5 shrink-0" viewBox="0 0 64 64" fill="currentColor" aria-hidden="true">
+                                    <path d="M60,4H48c0-2.211-1.789-4-4-4s-4,1.789-4,4H24c0-2.211-1.789-4-4-4s-4,1.789-4,4H4C1.789,4,0,5.789,0,8v52c0,2.211,1.789,4,4,4h56c2.211,0,4-1.789,4-4V8C64,5.789,62.211,4,60,4z M8,12h8c0,2.211,1.789,4,4,4s4-1.789,4-4h16c0,2.211,1.789,4,4,4s4-1.789,4-4h8v8H8V12z"/>
+                                </svg>
+                                ${m.daysInputMode ? '剩余天数' : '到期日期'}
+                            </label>
+                            <button type="button" data-action="toggle-days-mode" data-idx="${index}"
+                                    class="text-[10px] text-slate-400 dark:text-zinc-500 hover:text-amber-500 transition-colors">
+                                ${m.daysInputMode ? '⇄日期' : '⇄天数'}
+                            </button>
                         </div>
 
                         ${m.daysInputMode ? `
                         <div class="relative">
-                            <input type="number" data-field="remainingDaysInput" data-idx="${index}" value="${currentDiffDays}" min="0" max="36500" inputmode="numeric"
-                                   class="w-full h-10 px-3 pr-9 rounded-lg border border-[#DED8CC] dark:border-zinc-800 bg-white dark:bg-[#0B0B0E] text-sm font-mono font-semibold text-stone-900 dark:text-zinc-100 focus:border-amber-500 outline-none">
-                            <span class="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-[#8C857B] dark:text-zinc-500 pointer-events-none">天</span>
+                            <input type="number" data-field="remainingDays" data-idx="${index}" value="${currentDiffDays}" min="0" max="36500" inputmode="numeric"
+                                   class="glass-input w-full h-10 md:h-12 pl-3 md:pl-4 pr-8 text-xs md:text-sm font-medium">
+                            <span class="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate-400 pointer-events-none">天</span>
                         </div>` : `
                         <div class="relative date-input-wrapper">
-                            <div class="date-display w-full h-10 px-3 pr-9 rounded-lg border border-[#DED8CC] dark:border-zinc-800 bg-white dark:bg-[#0B0B0E] text-xs font-mono font-medium text-stone-900 dark:text-zinc-200 flex items-center">
-                                <span data-due-display="${index}" class="date-display-value">${formatDateDisplay(m.dueDate)}</span>
-                            </div>
-                            <span class="date-input-icon absolute right-3 top-1/2 -translate-y-1/2 text-stone-500 dark:text-zinc-400 pointer-events-none">
-                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 2v4m8-4v4M3 10h18M5 5h14a2 2 0 012 2v12a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2z"/></svg>
+                            <input type="date" data-field="dueDate" data-idx="${index}" value="${escapeXml(m.dueDate)}"
+                                   class="date-native-input glass-input w-full h-10 md:h-12 pl-3 md:pl-4 pr-8 md:pr-10 text-xs md:text-sm font-medium">
+                            <span class="date-display-value text-xs md:text-sm font-medium" aria-hidden="true">${formatDateDisplay(m.dueDate)}</span>
+                            <span class="date-input-icon absolute right-3 top-1/2 -translate-y-1/2 flex items-center justify-center text-slate-500 dark:text-zinc-500 cursor-pointer" style="opacity:.85" aria-hidden="true">
+                                <svg class="h-[15px] w-[15px]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 2v4m8-4v4M3 10h18M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/></svg>
                             </span>
-                            <input type="date" data-field="dueDate" data-idx="${index}" value="${escapeXml(m.dueDate)}" class="date-native absolute inset-0 w-full h-full opacity-0 cursor-pointer">
                         </div>`}
 
                         ${state.valuation.useExactTime ? `
                         <input type="time" data-field="dueTime" data-idx="${index}" value="${escapeXml(m.dueTime || '00:00')}"
-                               class="mt-1.5 w-full h-8 px-2.5 rounded-md border border-[#DED8CC] dark:border-zinc-800 bg-white dark:bg-[#0B0B0E] text-xs font-mono text-stone-800 dark:text-zinc-200 focus:border-amber-500 outline-none">` : ''}
+                               class="glass-input mt-1.5 w-full h-8 px-2.5 text-xs">` : ''}
                     </div>
 
-                    <div>
-                        <div class="flex items-center justify-between mb-1.5 h-5">
-                            <span class="text-xs font-bold text-stone-600 dark:text-zinc-400">交易日期</span>
-                        </div>
+                    <div class="w-1/2 min-w-0 group">
+                        <label class="text-[10px] md:text-xs text-slate-500 dark:text-zinc-500 uppercase font-bold mb-1 md:mb-2 flex items-center gap-1 group-focus-within:text-amber-500 transition-colors">
+                            <svg class="field-icon icon-trade-date w-3.5 h-3.5 shrink-0" viewBox="0 0 64 64" fill="currentColor" aria-hidden="true">
+                                <path d="M62.828,29.172l-28-28C34.078,0.422,33.062,0,32,0H4C1.789,0,0,1.789,0,4v28c0,1.062,0.422,2.078,1.172,2.828l28,28C29.953,63.609,30.977,64,32,64s2.047-0.391,2.828-1.172l28-28C64.391,33.266,64.391,30.734,62.828,29.172z M20,28.004c-4.418,0-8-3.582-8-8s3.582-8,8-8s8,3.582,8,8S24.418,28.004,20,28.004z"/>
+                            </svg>
+                            交易日期
+                        </label>
                         <div class="relative date-input-wrapper">
-                            <div class="date-display w-full h-10 px-3 pr-9 rounded-lg border border-[#DED8CC] dark:border-zinc-800 bg-white dark:bg-[#0B0B0E] text-xs font-mono font-medium text-stone-900 dark:text-zinc-200 flex items-center">
-                                <span data-trade-display class="date-display-value">${formatDateDisplay(state.valuation.tradeDate)}</span>
-                            </div>
-                            <span class="date-input-icon absolute right-3 top-1/2 -translate-y-1/2 text-stone-500 dark:text-zinc-400 pointer-events-none">
-                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 2v4m8-4v4M3 10h18M5 5h14a2 2 0 012 2v12a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2z"/></svg>
+                            <input type="date" data-field="tradeDate" value="${escapeXml(state.valuation.tradeDate)}"
+                                   class="date-native-input glass-input w-full h-10 md:h-12 pl-3 md:pl-4 pr-8 md:pr-10 text-xs md:text-sm font-medium">
+                            <span class="date-display-value text-xs md:text-sm font-medium" aria-hidden="true">${formatDateDisplay(state.valuation.tradeDate)}</span>
+                            <span class="date-input-icon absolute right-3 top-1/2 -translate-y-1/2 flex items-center justify-center text-slate-500 dark:text-zinc-500 cursor-pointer" style="opacity:.85" aria-hidden="true">
+                                <svg class="h-[15px] w-[15px]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 2v4m8-4v4M3 10h18M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/></svg>
                             </span>
-                            <input type="date" data-field="tradeDate" value="${escapeXml(state.valuation.tradeDate)}" class="date-native absolute inset-0 w-full h-full opacity-0 cursor-pointer">
                         </div>
 
                         ${state.valuation.useExactTime && index === 0 ? `
                         <input type="time" data-field="tradeTime" value="${escapeXml(state.valuation.tradeTime || '00:00')}"
-                               class="mt-1.5 w-full h-8 px-2.5 rounded-md border border-[#DED8CC] dark:border-zinc-800 bg-white dark:bg-[#0B0B0E] text-xs font-mono text-stone-800 dark:text-zinc-200 focus:border-amber-500 outline-none">` : ''}
+                               class="glass-input mt-1.5 w-full h-8 px-2.5 text-xs">` : ''}
                     </div>
                 </div>
+            </div>`;
 
-                ${perMachinePricing ? `
-                <div class="flex items-center gap-3 pt-1">
-                    <label class="text-xs font-bold text-stone-600 dark:text-zinc-400 shrink-0">单台售价</label>
-                    <div class="relative flex-1">
-                        <span class="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-mono text-[#8C857B]">${escapeXml(settleSym)}</span>
-                        <input type="number" data-field="itemAsk" data-idx="${index}" value="${escapeXml(m.itemAsk || '')}" min="0" step="0.01" placeholder="留空按剩余价值"
-                               class="w-full h-9 pl-7 pr-3 rounded-lg border border-[#DED8CC] dark:border-zinc-800 bg-white dark:bg-[#0B0B0E] text-xs font-mono text-stone-900 dark:text-zinc-100 focus:border-amber-500 outline-none">
-                    </div>
-                </div>` : ''}
-            </div>
-        `;
-
-        return `<div class="${isMulti ? 'rounded-xl border border-[#E5E0D5] dark:border-zinc-800 bg-[#FAF9F5] dark:bg-[#1A1A1F] p-3.5' : ''}">${headerHtml}${bodyHtml}</div>`;
+        return `<div class="${isMulti ? 'sub-glass-panel p-3.5' : ''}">${multiHeader}${body}</div>`;
     }).join('');
+
+    // Sync select values & currency symbol paddings after DOM insert
+    machines.forEach((m, idx) => {
+        const sel = els.machinesContainer.querySelector(`select[data-field="currency"][data-idx="${idx}"]`);
+        if (sel) sel.value = m.currency;
+        const priceEl = els.machinesContainer.querySelector(`input[data-field="price"][data-idx="${idx}"]`);
+        const symEl = els.machinesContainer.querySelector(`[data-sym-idx="${idx}"]`);
+        adjustSymbolPadding(priceEl, symEl);
+    });
 }
 
-function renderResaleControls() {
+function renderMoreDrawerControls() {
     const v = state.valuation;
-    const isMulti = v.machines.length >= 2;
-    els.resaleDrawer.setAttribute('data-open', v.resaleOpen ? 'true' : 'false');
-    els.resaleChevron.classList.toggle('rotate-180', v.resaleOpen);
-    els.resaleToggleBtn.setAttribute('aria-expanded', String(v.resaleOpen));
+    const m0 = v.machines[0] || makeMachine();
+    els.moreOptionsDrawer.setAttribute('data-open', state.moreOpen ? 'true' : 'false');
+    els.moreOptionsBtn.setAttribute('aria-expanded', String(state.moreOpen));
+    els.moreChevron.classList.toggle('rotate-180', state.moreOpen);
 
-    els.feesDrawer.setAttribute('data-open', v.feesOpen ? 'true' : 'false');
-    els.feesToggleBtn.setAttribute('aria-expanded', String(v.feesOpen));
+    const hasAdvancedActive = Boolean(
+        v.machines.length > 1 ||
+        m0.name || m0.tags?.length || Object.values(m0.hw || {}).some(Boolean) ||
+        m0.hasDiffRenewal || v.useExactTime || v.pricing.floorInteger ||
+        v.settleCurrency !== 'CNY' || v.fees.credit || v.fees.pushFee || v.fees.escrowPct
+    );
+    els.moreActiveDot.classList.toggle('hidden', !hasAdvancedActive);
 
-    els.perMachineScopeBtn.classList.toggle('hidden', !isMulti);
-    const isPerMachine = isMulti && v.pricing.scope === 'per_machine';
+    const styleToggle = (btn, active) => {
+        btn.setAttribute('aria-pressed', String(active));
+        btn.classList.toggle('border-amber-500', active);
+        btn.classList.toggle('text-amber-600', active);
+        btn.classList.toggle('dark:text-amber-400', active);
+        btn.classList.toggle('bg-amber-500/10', active);
+    };
 
-    document.querySelectorAll('.ask-mode-btn').forEach((btn) => {
-        const active = !isPerMachine && btn.dataset.askMode === v.pricing.askMode;
-        btn.className = `ask-mode-btn h-7 px-2.5 rounded-md text-[11px] font-bold transition-all ${active
-            ? 'bg-white text-stone-900 shadow-sm dark:bg-[#141417] dark:text-amber-400'
-            : 'text-stone-600 dark:text-zinc-400 hover:text-stone-900 dark:hover:text-zinc-200'}`;
-    });
+    styleToggle(els.toggleSpecPanelBtn, state.specOpen);
+    styleToggle(els.toggleDiffRenewBtn, Boolean(m0.hasDiffRenewal));
+    styleToggle(els.toggleFeesPanelBtn, state.feesOpen);
+    styleToggle(els.toggleExactTimeBtn, Boolean(v.useExactTime));
+    styleToggle(els.toggleFloorBtn, Boolean(v.pricing.floorInteger));
 
-    els.perMachineScopeBtn.className = `${isMulti ? '' : 'hidden'} h-7 px-2.5 rounded-md text-[11px] font-bold transition-all ${isPerMachine
-        ? 'bg-white text-stone-900 shadow-sm dark:bg-[#141417] dark:text-amber-400'
-        : 'text-stone-600 dark:text-zinc-400'}`;
+    els.specSubPanel.classList.toggle('hidden', !state.specOpen);
+    els.feesSubPanel.classList.toggle('hidden', !state.feesOpen);
 
-    els.floorIntBtn.setAttribute('aria-pressed', String(v.pricing.floorInteger));
-    els.floorIntBtn.className = `h-7 px-2.5 rounded-md border text-[11px] font-semibold transition-colors ${v.pricing.floorInteger
-        ? 'bg-amber-600 border-amber-600 text-white dark:bg-amber-500 dark:border-amber-500 dark:text-zinc-950'
-        : 'border-[#DED8CC] dark:border-zinc-700 text-stone-600 dark:text-zinc-400 hover:border-amber-500'}`;
-
-    const sym = CURRENCY_SYMBOLS[v.settleCurrency] || v.settleCurrency;
-    els.settleCurrencyText.textContent = `结算 ${v.settleCurrency}`;
-    els.askInputCol.classList.toggle('hidden', isPerMachine);
-    els.perMachineTip.classList.toggle('hidden', !isPerMachine);
-
-    if (v.pricing.askMode === 'premium_pct') {
-        els.askInputPrefix.textContent = '±';
-        els.askInputSuffix.classList.remove('hidden');
-        els.askValueInput.placeholder = '溢价比例';
-    } else if (v.pricing.askMode === 'premium_amount') {
-        els.askInputPrefix.textContent = '±';
-        els.askInputSuffix.classList.add('hidden');
-        els.askValueInput.placeholder = `溢价金额 (${sym})`;
-    } else {
-        els.askInputPrefix.textContent = sym;
-        els.askInputSuffix.classList.add('hidden');
-        els.askValueInput.placeholder = '期望售价';
-    }
-    if (document.activeElement !== els.askValueInput) {
-        els.askValueInput.value = v.pricing.askValue ?? '';
+    els.settleCurrencySelect.value = v.settleCurrency;
+    const isPreset = MAIN_CYCLES.some((c) => c.days === Number(m0.cycle));
+    if (document.activeElement !== els.customCycleInput) {
+        els.customCycleInput.value = isPreset ? '' : String(m0.cycle);
     }
 
-    if (document.activeElement !== els.creditInput) els.creditInput.value = v.fees.credit ?? '';
-    els.creditCurrencyText.textContent = v.fees.creditCurrency || v.settleCurrency;
-    if (document.activeElement !== els.pushFeeInput) els.pushFeeInput.value = v.fees.pushFee ?? '';
-    els.pushCurrencyBtn.textContent = v.fees.pushCurrency || v.settleCurrency;
+    if (document.activeElement !== els.machineNameInput) els.machineNameInput.value = m0.name || '';
+    if (document.activeElement !== els.hwCpuInput) els.hwCpuInput.value = m0.hw?.cpu || '';
+    if (document.activeElement !== els.hwMemInput) els.hwMemInput.value = m0.hw?.mem || '';
+    if (document.activeElement !== els.hwDiskInput) els.hwDiskInput.value = m0.hw?.disk || '';
+    if (document.activeElement !== els.hwTrafficInput) els.hwTrafficInput.value = m0.hw?.traffic || '';
+    if (document.activeElement !== els.hwBwInput) els.hwBwInput.value = m0.hw?.bw || '';
+
+    els.routeTagsBox.innerHTML = ROUTE_TAG_PRESETS.map((tag) => {
+        const active = (m0.tags || []).includes(tag);
+        return `<button type="button" data-route-tag="${escapeXml(tag)}"
+                        class="h-6 px-2 rounded-full text-[11px] font-medium border transition-colors ${active
+                            ? 'border-amber-500 bg-amber-500/15 text-amber-600 dark:text-amber-400 font-semibold'
+                            : 'border-slate-300/60 dark:border-white/10 text-slate-500 dark:text-zinc-400 hover:border-amber-500'}">${escapeXml(tag)}</button>`;
+    }).join('');
+
+    if (document.activeElement !== els.creditInput) els.creditInput.value = v.fees.credit || '';
+    els.creditCurrencySelect.value = v.fees.creditCurrency || 'USD';
+    if (document.activeElement !== els.pushFeeInput) els.pushFeeInput.value = v.fees.pushFee || '';
+    els.pushCurrencySelect.value = v.fees.pushCurrency || 'USD';
     els.pushPayerBtn.textContent = PAYER_LABELS[v.fees.pushPayer] || '买家付';
-    if (document.activeElement !== els.escrowPctInput) els.escrowPctInput.value = v.fees.escrowPct ?? '';
+    if (document.activeElement !== els.escrowPctInput) els.escrowPctInput.value = v.fees.escrowPct || '';
     els.escrowPayerBtn.textContent = PAYER_LABELS[v.fees.escrowPayer] || '买家付';
 }
 
 function renderSplitForm() {
     const s = state.split;
     const isRem = s.benchmark === 'remaining';
-
-    els.splitBenchRenewBtn.className = `h-8 px-3 rounded-md text-xs font-bold transition-all ${!isRem
-        ? 'bg-white text-stone-900 shadow-sm dark:bg-[#141417] dark:text-amber-400'
-        : 'text-stone-600 dark:text-zinc-400'}`;
-    els.splitBenchRemBtn.className = `h-8 px-3 rounded-md text-xs font-bold transition-all ${isRem
-        ? 'bg-white text-stone-900 shadow-sm dark:bg-[#141417] dark:text-amber-400'
-        : 'text-stone-600 dark:text-zinc-400'}`;
-
-    els.splitSettleText.textContent = `结算 ${s.settleCurrency}`;
+    els.splitBenchRenewBtn.setAttribute('aria-selected', String(!isRem));
+    els.splitBenchRemBtn.setAttribute('aria-selected', String(isRem));
+    els.splitSettleSelect.value = s.settleCurrency;
+    els.splitCurrencySelect.value = s.currency;
+    if (els.splitCurrencyDisplay) els.splitCurrencyDisplay.textContent = CURRENCY_LABEL_MAP[s.currency] || s.currency;
     els.splitCurrencySymbol.textContent = CURRENCY_SYMBOLS[s.currency] || s.currency;
-    els.splitCurrencyText.textContent = s.currency;
-    if (document.activeElement !== els.splitPriceInput) els.splitPriceInput.value = s.price ?? '';
+    adjustSymbolPadding(els.splitPriceInput, els.splitCurrencySymbol);
+    if (document.activeElement !== els.splitPriceInput) els.splitPriceInput.value = s.price || '';
 
-    const gridCycles = CYCLE_OPTIONS.slice(0, 6);
-    els.splitCycleGrid.innerHTML = gridCycles.map((opt) => {
+    els.splitCycleGrid.innerHTML = MAIN_CYCLES.map((opt) => {
+        const theme = getCycleTheme(opt.days);
         const active = Number(s.cycle) === opt.days;
-        return `<button type="button" data-split-cycle="${opt.days}"
-                        class="h-9 rounded-lg border text-xs transition-all ${active
-                            ? 'bg-amber-600 border-amber-600 text-white font-semibold dark:bg-amber-500 dark:border-amber-500 dark:text-zinc-950 font-bold'
-                            : 'bg-[#F3EFE6] border-[#DED8CC] text-stone-600 hover:bg-[#EAE4D7] dark:bg-[#0B0B0E] dark:border-zinc-800 dark:text-zinc-400'}">${opt.label}</button>`;
+        return `<button type="button" data-split-cycle="${opt.days}" aria-pressed="${active ? 'true' : 'false'}" class="cycle-btn" style="--cycle-light:${theme.light};--cycle-dark:${theme.dark}">${opt.label}</button>`;
     }).join('');
-
-    const isPreset = gridCycles.some((c) => c.days === Number(s.cycle));
-    const showCustom = s.customCycleOpen || !isPreset;
-    els.splitCustomCycleRow.classList.toggle('hidden', !showCustom);
-    if (showCustom && document.activeElement !== els.splitCustomCycleInput) {
-        els.splitCustomCycleInput.value = !isPreset ? String(s.cycle) : '';
-    }
 
     els.splitDatesRow.classList.toggle('hidden', !isRem);
     els.splitDueDate.value = s.dueDate;
     els.splitTradeDate.value = s.tradeDate;
-    els.splitDueDisplay.textContent = formatDateDisplay(s.dueDate);
-    els.splitTradeDisplay.textContent = formatDateDisplay(s.tradeDate);
+    syncDateDisplayEl(els.splitDueDate);
+    syncDateDisplayEl(els.splitTradeDate);
 
     const isWeighted = s.method === 'weighted';
-    els.splitEqualModeBtn.className = `h-8 rounded-md text-xs font-bold transition-all ${!isWeighted
-        ? 'bg-white text-stone-900 shadow-sm dark:bg-[#141417] dark:text-amber-400'
-        : 'text-stone-600 dark:text-zinc-400'}`;
-    els.splitWeightedModeBtn.className = `h-8 rounded-md text-xs font-bold transition-all ${isWeighted
-        ? 'bg-white text-stone-900 shadow-sm dark:bg-[#141417] dark:text-amber-400'
-        : 'text-stone-600 dark:text-zinc-400'}`;
-
-    els.splitEqualBox.classList.toggle('hidden', isWeighted);
+    els.splitEqualModeBtn.setAttribute('aria-selected', String(!isWeighted));
+    els.splitWeightedModeBtn.setAttribute('aria-selected', String(isWeighted));
+    els.splitEqualControls.classList.toggle('hidden', isWeighted);
     els.splitWeightedBox.classList.toggle('hidden', !isWeighted);
-    if (document.activeElement !== els.splitCountInput) {
-        els.splitCountInput.value = String(s.memberCount || 4);
-    }
+    if (document.activeElement !== els.splitCountInput) els.splitCountInput.value = String(s.memberCount || 4);
 
     if (isWeighted) {
         els.splitMembersList.innerHTML = (s.members || []).map((mem, idx) => `
             <div class="flex items-center gap-1.5">
                 <input type="text" data-member-field="name" data-midx="${idx}" value="${escapeXml(mem.name)}" maxlength="20" placeholder="成员"
-                       class="w-24 h-9 px-2.5 rounded-lg border border-[#DED8CC] dark:border-zinc-800 bg-white dark:bg-[#0B0B0E] text-xs text-stone-900 dark:text-zinc-100 focus:border-amber-500 outline-none">
+                       class="glass-input w-24 h-8 px-2 text-xs">
                 <input type="number" data-member-field="weight" data-midx="${idx}" value="${escapeXml(String(mem.weight))}" min="0" step="0.1" placeholder="份额"
-                       class="flex-1 min-w-0 h-9 px-2.5 rounded-lg border border-[#DED8CC] dark:border-zinc-800 bg-white dark:bg-[#0B0B0E] text-xs font-mono text-stone-900 dark:text-zinc-100 focus:border-amber-500 outline-none">
+                       class="glass-input flex-1 min-w-0 h-8 px-2 text-xs">
                 <input type="number" data-member-field="days" data-midx="${idx}" value="${escapeXml(String(mem.days ?? s.cycle))}" min="0" max="3650" placeholder="天"
-                       class="w-16 h-9 px-2 rounded-lg border border-[#DED8CC] dark:border-zinc-800 bg-white dark:bg-[#0B0B0E] text-xs font-mono text-stone-900 dark:text-zinc-100 focus:border-amber-500 outline-none">
-                <button type="button" data-remove-member="${idx}" class="w-9 h-9 rounded-lg border border-[#DED8CC] dark:border-zinc-800 text-stone-400 hover:text-red-500 flex items-center justify-center shrink-0">×</button>
-            </div>
-        `).join('');
+                       class="glass-input w-16 h-8 px-2 text-xs">
+                <button type="button" data-remove-member="${idx}" class="glass-input w-8 h-8 text-slate-400 hover:text-rose-500 shrink-0">×</button>
+            </div>`).join('');
     }
 }
 
-function buildInlineStampHtml(portfolio) {
-    const sym = portfolio.settleSymbol;
-    let label = '平价';
-    let colorClass = 'text-slate-700 dark:text-amber-400';
-    if (portfolio.askDelta >= 0.01) {
-        label = '溢价';
-        colorClass = 'text-[#D93829] dark:text-rose-400';
-    } else if (portfolio.askDelta <= -0.01) {
-        label = '折价';
-        colorClass = 'text-emerald-600 dark:text-emerald-400';
+function updateQuoteStyles(premiumVal, saleNeutral) {
+    els.premiumInput.classList.remove('premium-positive', 'premium-negative', 'premium-neutral');
+    if (!Number.isFinite(premiumVal) || Math.abs(premiumVal) < 0.005) {
+        els.premiumInput.classList.add('premium-neutral');
+    } else if (premiumVal > 0) {
+        els.premiumInput.classList.add('premium-positive');
+    } else {
+        els.premiumInput.classList.add('premium-negative');
     }
-    const sign = portfolio.askDelta >= 0.01 ? '+' : portfolio.askDelta <= -0.01 ? '-' : '';
-    const deltaStr = `${sign}${sym}${Math.abs(portfolio.askDelta).toFixed(2)}`;
-    const pctStr = portfolio.totalValue > 0 && portfolio.askPremiumPct !== null
-        ? `${portfolio.askDelta >= 0.01 ? '+' : ''}${portfolio.askPremiumPct.toFixed(1)}%`
-        : '--';
+    els.salePriceInput.classList.toggle('sale-neutral', saleNeutral);
+}
 
-    return `
-    <svg width="84" height="84" viewBox="0 0 100 100" class="${colorClass}" aria-hidden="true">
-        <circle cx="50" cy="50" r="45" fill="none" stroke="currentColor" stroke-width="2.6" stroke-dasharray="56 1.8 28 1.2 74 2"/>
-        <circle cx="50" cy="50" r="39.5" fill="none" stroke="currentColor" stroke-width="1" stroke-dasharray="3 2.5" stroke-opacity="0.85"/>
-        <line x1="12" y1="36" x2="88" y2="36" stroke="currentColor" stroke-width="1" stroke-opacity="0.65"/>
-        <line x1="12" y1="66" x2="88" y2="66" stroke="currentColor" stroke-width="1" stroke-opacity="0.65"/>
-        <text x="50" y="27.5" text-anchor="middle" class="font-mono" font-size="7.2" font-weight="600" fill="currentColor">${escapeXml(portfolio.tradeDate)}</text>
-        <text x="50" y="51.5" text-anchor="middle" font-size="16.5" font-weight="800" letter-spacing="3" fill="currentColor">${label}</text>
-        <text x="50" y="62.5" text-anchor="middle" class="font-mono" font-size="9.2" font-weight="700" fill="currentColor">${escapeXml(deltaStr)}</text>
-        <text x="50" y="78.5" text-anchor="middle" class="font-mono" font-size="8.5" font-weight="700" fill="currentColor">${escapeXml(pctStr)}</text>
-    </svg>`;
+function syncInlineQuoteFields(totalValue, { formatActive = false } = {}) {
+    const pRaw = els.premiumInput.value.trim();
+    const sRaw = els.salePriceInput.value.trim();
+    els.salePriceInput.placeholder = totalValue.toFixed(2);
+
+    if (state.quoteLastEdited === 'sale') {
+        const sale = parseFloat(sRaw);
+        if (sRaw !== '' && Number.isFinite(sale)) {
+            const prem = sale - totalValue;
+            if (document.activeElement !== els.premiumInput) els.premiumInput.value = prem.toFixed(2);
+            if (formatActive) els.salePriceInput.value = sale.toFixed(2);
+            state.valuation.pricing.askMode = 'price';
+            state.valuation.pricing.askValue = String(sale);
+            updateQuoteStyles(prem, false);
+        } else {
+            if (document.activeElement !== els.premiumInput) els.premiumInput.value = '';
+            state.valuation.pricing.askValue = '';
+            updateQuoteStyles(NaN, true);
+        }
+        return;
+    }
+
+    if (pRaw === '') {
+        if (document.activeElement !== els.salePriceInput) els.salePriceInput.value = '';
+        state.valuation.pricing.askValue = '';
+        updateQuoteStyles(0, true);
+        return;
+    }
+
+    const prem = parseFloat(pRaw);
+    if (Number.isFinite(prem)) {
+        const sale = totalValue + prem;
+        if (document.activeElement !== els.salePriceInput) els.salePriceInput.value = sale.toFixed(2);
+        if (formatActive) els.premiumInput.value = prem.toFixed(2);
+        state.valuation.pricing.askMode = 'premium_amount';
+        state.valuation.pricing.askValue = String(prem);
+        updateQuoteStyles(prem, Math.abs(prem) < 0.005);
+    } else {
+        if (document.activeElement !== els.salePriceInput) els.salePriceInput.value = '';
+        state.valuation.pricing.askValue = '';
+        updateQuoteStyles(NaN, true);
+    }
 }
 
 function recalculateAndRenderResults() {
-    // 1. Valuation Result
-    latestPortfolio = calculatePortfolioValuation(state.valuation, state.ratesInfo.rates);
+    // 1. Valuation Calculation
+    const v = state.valuation;
+    const sym = CURRENCY_SYMBOLS[v.settleCurrency] || v.settleCurrency;
+    const basePortfolio = calculatePortfolioValuation(
+        { ...v, pricing: { ...v.pricing, askValue: '' } },
+        state.ratesInfo.rates
+    );
+
+    syncInlineQuoteFields(basePortfolio.totalValue);
+    latestPortfolio = calculatePortfolioValuation(v, state.ratesInfo.rates);
     const p = latestPortfolio;
-    const sym = p.settleSymbol;
+
+    // Update each machine's converted price preview
+    v.machines.forEach((m, idx) => {
+        const previewEl = els.machinesContainer.querySelector(`[data-preview-idx="${idx}"]`);
+        if (!previewEl) return;
+        const customMap = { ...v.customRates, ...(m.rate ? { [m.currency]: m.rate } : {}) };
+        const converted = roundCents(convertCurrency(Number(m.price) || 0, m.currency, v.settleCurrency, state.ratesInfo.rates, customMap));
+        previewEl.textContent = v.settleCurrency === 'CNY' ? `≈${converted.toFixed(2)}元` : `≈${sym}${converted.toFixed(2)}`;
+    });
+
+    // Hero Value Display
+    const valStr = p.totalValue.toFixed(2);
+    els.resultTitleLabel.textContent = v.settleCurrency === 'CNY' ? '剩余价值' : `剩余价值 (${v.settleCurrency})`;
+    els.resultCurrencySymbol.textContent = sym;
+    els.premiumPrefix.textContent = sym;
+    els.salePrefix.textContent = sym;
+    els.finalValue.textContent = valStr;
+    const isLong = valStr.replace(/[^0-9]/g, '').length >= 7;
+    els.finalValue.classList.toggle('final-value-long', isLong);
+    els.heroAmountRow.classList.toggle('final-value-row-long', isLong);
+
     const active = p.activeMachines;
     const isMulti = active.length >= 2;
+    const m0 = active[0];
 
-    p.allMachines.forEach((machine, idx) => {
-        const previewEl = document.querySelector(`[data-preview-idx="${idx}"]`);
-        if (previewEl) {
-            previewEl.textContent = `≈ ${sym}${machine.buySettle.toFixed(2)}`;
-        }
-    });
-
-    els.receiptTradeDate.textContent = p.tradeDate;
-    const valStr = p.totalValue.toFixed(2);
-    const [intPart, decPart] = valStr.split('.');
-    els.valSymbol.textContent = sym;
-    els.valInt.textContent = intPart;
-    els.valDec.textContent = `.${decPart}`;
-
-    if (!isMulti) {
-        const m = active[0] || p.allMachines[0];
-        const isExp = Boolean(m?.isExpired);
-        els.expiredBadge.classList.toggle('hidden', !isExp);
-        els.ringBox.classList.remove('hidden');
-        els.singleProgressBlock.classList.remove('hidden');
-
-        if (m) {
-            const origText = m.currency !== p.settleCurrency
-                ? ` · 原币 ${(CURRENCY_SYMBOLS[m.currency] || '')}${m.remainingOrig.toFixed(2)}`
-                : '';
-            els.valSubLine.textContent = `占总价 ${m.progress.toFixed(1)}%${origText} · 日均 ${sym}${m.dailySettle.toFixed(2)}`;
-
-            const circ = 163.3628;
-            const vis = Math.min(100, Math.max(0, m.visualProgress));
-            const offset = circ * (1 - vis / 100);
-            els.ringArc.style.strokeDashoffset = String(offset);
-            els.ringArc.style.strokeOpacity = vis <= 0.1 ? '0' : '1';
-            els.ringArc.classList.remove('text-emerald-600', 'dark:text-emerald-500', 'text-amber-600', 'dark:text-amber-400', 'text-red-600', 'dark:text-rose-400');
-            if (isExp) {
-                els.ringArc.classList.add('text-red-600', 'dark:text-rose-400');
-            } else if (m.progress <= 15) {
-                els.ringArc.classList.add('text-amber-600', 'dark:text-amber-400');
-            } else {
-                els.ringArc.classList.add('text-emerald-600', 'dark:text-emerald-500');
-            }
-            els.ringPctText.textContent = isExp ? '0.0%' : `${vis.toFixed(1)}%`;
-            els.ringSubText.textContent = isExp ? '到期' : '剩余';
-
-            els.progressBar.style.width = `${vis}%`;
-            els.daysLeftLabel.textContent = isExp
-                ? '已到期'
-                : (m.useExactTime && m.hoursRemaining > 0
-                    ? `剩余 ${m.daysRemaining} 天 ${m.hoursRemaining} 小时`
-                    : (m.useExactTime && m.minutesRemaining > 0
-                        ? `剩余 ${m.minutesRemaining} 分钟`
-                        : `剩余 ${m.daysRemaining} 天`));
-            els.daysUsedLabel.textContent = `已用 ${m.usedDays} / ${m.baseDays} 天`;
-
-            const origRowVal = m.hasDiffRenewal
-                ? `首 ${(CURRENCY_SYMBOLS[m.currency] || '')}${m.buyOrig.toFixed(2)} · 续 ${(CURRENCY_SYMBOLS[m.currency] || '')}${m.renewOrig.toFixed(2)}/${m.cycleLabel}`
-                : `${(CURRENCY_SYMBOLS[m.currency] || '')}${m.buyOrig.toFixed(2)} / ${m.cycleLabel} (≈ ${sym}${m.buySettle.toFixed(2)})`;
-            const rows = [
-                { k: m.hasDiffRenewal ? '价格规格' : '购买原价', v: origRowVal, warn: m.hasDiffRenewal && m.renewOrig > m.buyOrig },
-                { k: '到期时间', v: m.useExactTime ? `${m.dueDate} ${m.dueTime}` : m.dueDate },
-                { k: '日均成本', v: `${sym}${m.dailySettle.toFixed(2)} / 天` },
-                { k: '剩余 / 总长', v: `${m.daysRemaining} / ${m.baseDays} 天` }
-            ];
-            if (p.creditSettle > 0) rows.push({ k: '附带余额', v: `${sym}${p.creditSettle.toFixed(2)}` });
-            els.receiptBreakdown.innerHTML = rows.map((r) => `
-                <div class="flex items-center justify-between gap-2">
-                    <span class="text-stone-600 dark:text-zinc-400 shrink-0">${escapeXml(r.k)}</span>
-                    <span class="font-mono tabular-nums font-semibold text-right truncate ${r.warn ? 'text-amber-600 dark:text-amber-400' : 'text-stone-900 dark:text-zinc-100'}">${escapeXml(r.v)}</span>
-                </div>
-            `).join('');
-        }
-    } else {
-        els.expiredBadge.classList.add('hidden');
-        els.ringBox.classList.add('hidden');
-        els.singleProgressBlock.classList.add('hidden');
-        els.valSubLine.textContent = `共 ${active.length} 台 · 原价 ${sym}${p.totalBuySettle.toFixed(2)} · 日均 ${sym}${p.totalDailySettle.toFixed(2)}`;
-
-        const rowsHtml = p.allMachines.map((m, idx) => {
-            const name = m.name || `服务器 ${idx + 1}`;
-            if (!m.isComplete) {
-                return `<div class="flex items-center justify-between text-[#8C857B] dark:text-zinc-500"><span>${escapeXml(name)}</span><span class="font-mono">待填</span></div>`;
-            }
-            return `<div class="flex items-center justify-between gap-2">
-                <div class="min-w-0">
-                    <div class="font-semibold text-stone-800 dark:text-zinc-200 truncate">${escapeXml(name)}</div>
-                    <div class="text-[10px] font-mono text-[#8C857B] dark:text-zinc-500">${escapeXml(m.cycleLabel)} · ${m.isExpired ? '到期' : `${m.daysRemaining}天`}</div>
-                </div>
-                <span class="font-mono tabular-nums font-bold text-stone-900 dark:text-zinc-100 shrink-0">${sym}${m.remainingSettle.toFixed(2)}</span>
-            </div>`;
-        }).join('');
-        const creditLine = p.creditSettle > 0
-            ? `<div class="flex items-center justify-between pt-1 border-t border-dashed border-[#DDD6C8] dark:border-[#27272E]"><span class="text-stone-600 dark:text-zinc-400">附带余额</span><span class="font-mono font-bold">${sym}${p.creditSettle.toFixed(2)}</span></div>`
-            : '';
-        els.receiptBreakdown.innerHTML = rowsHtml + creditLine;
-    }
-
-    // Resale comparison & Stamp
-    if (p.hasAsk) {
-        els.resaleReceiptBlock.classList.remove('hidden');
-        const sign = p.askDelta >= 0.01 ? '+' : p.askDelta <= -0.01 ? '-' : '';
-        const deltaBadge = p.askDelta >= 0.01
-            ? `溢价 +${sym}${p.askDelta.toFixed(2)}`
-            : p.askDelta <= -0.01
-                ? `折价 -${sym}${Math.abs(p.askDelta).toFixed(2)}`
-                : '平价';
-        const pctStr = p.askPremiumPct !== null
-            ? ` ${p.askDelta >= 0.01 ? '+' : ''}${p.askPremiumPct.toFixed(1)}%`
-            : '';
-        const deltaColor = p.askDelta >= 0.01
-            ? 'text-red-700 dark:text-rose-400'
-            : p.askDelta <= -0.01
-                ? 'text-emerald-700 dark:text-emerald-400'
-                : 'text-slate-700 dark:text-amber-400';
-
-        const rRows = [
-            { k: '明盘售价', v: `${sym}${p.askPrice.toFixed(2)}`, cls: 'text-stone-900 dark:text-zinc-100 font-bold' },
-            { k: '剩余价值', v: `${sym}${p.totalValue.toFixed(2)}`, cls: 'text-stone-600 dark:text-zinc-400' },
-            { k: deltaBadge.slice(0, 2), v: `${sign}${sym}${Math.abs(p.askDelta).toFixed(2)}${pctStr}`, cls: `${deltaColor} font-bold` }
-        ];
-        if (p.pushSettle > 0 || p.escrowSettle > 0) {
-            rRows.push({ k: '买家实付', v: `${sym}${p.buyerTotal.toFixed(2)}`, cls: 'text-stone-900 dark:text-zinc-100 font-semibold' });
-            rRows.push({ k: '卖家实收', v: `${sym}${p.sellerNet.toFixed(2)}`, cls: p.sellerNet < 0 ? 'text-red-600 dark:text-rose-400 font-bold' : 'text-stone-900 dark:text-zinc-100 font-semibold' });
-        }
-
-        els.resaleRows.innerHTML = rRows.map((row) => `
-            <div class="flex items-center justify-between gap-2">
-                <span class="text-stone-600 dark:text-zinc-400">${escapeXml(row.k)}</span>
-                <span class="font-mono tabular-nums ${row.cls}">${escapeXml(row.v)}</span>
-            </div>
-        `).join('');
-        els.stampOverlay.innerHTML = buildInlineStampHtml(p);
-        els.resaleSummaryBadge.textContent = `售价 ${sym}${p.askPrice.toFixed(2)} · ${deltaBadge}`;
-        els.resaleSummaryBadge.className = `font-mono text-[11px] font-bold ${deltaColor}`;
-    } else {
-        els.resaleReceiptBlock.classList.add('hidden');
-        els.stampOverlay.innerHTML = '';
-        els.resaleSummaryBadge.textContent = '+ 售价 / 溢价';
-        els.resaleSummaryBadge.className = 'font-mono text-[11px] font-medium text-[#8C857B] dark:text-zinc-500';
-    }
-
-    // 2. Split Result
-    latestPool = calculatePoolShares(state.split, state.ratesInfo.rates, state.valuation.customRates);
-    const sp = latestPool;
-    const sSym = sp.settleSymbol;
-    const splitSettlePreview = roundCents(
-        convertCurrency(Number(state.split.price) || 0, state.split.currency, state.split.settleCurrency, state.ratesInfo.rates, state.valuation.customRates)
-    );
-    els.splitPricePreview.textContent = `≈ ${sSym}${splitSettlePreview.toFixed(2)}`;
-
-    const heroAmount = sp.method === 'equal' && sp.members.length > 0
-        ? sp.members[0].amountSettle
-        : sp.totalSettle;
-    const [sInt, sDec] = heroAmount.toFixed(2).split('.');
-    els.splitResultTitle.textContent = sp.method === 'equal' ? '人均应付' : '分摊合计';
-    els.splitResultCount.textContent = `${sp.members.length} 人`;
-    els.splitValSymbol.textContent = sSym;
-    els.splitValInt.textContent = sInt;
-    els.splitValDec.textContent = `.${sDec}`;
-    els.splitResultSub.textContent = sp.benchmark === 'remaining'
-        ? `剩余价值 ${sSym}${sp.totalSettle.toFixed(2)}（${sp.remainingMeta?.daysRemaining || 0} 天）`
-        : `周期总额 ${sSym}${sp.totalSettle.toFixed(2)} / ${sp.cycleLabel}`;
-
-    els.splitMemberRows.innerHTML = sp.members.map((m) => `
-        <div class="flex items-center justify-between gap-2">
-            <span class="text-stone-700 dark:text-zinc-300 truncate">${escapeXml(m.name)} <span class="text-[11px] font-mono text-[#8C857B]">(${m.sharePct.toFixed(1)}%)</span></span>
-            <span class="font-mono tabular-nums font-bold text-stone-900 dark:text-zinc-100 shrink-0">${sSym}${m.amountSettle.toFixed(2)}</span>
-        </div>
-    `).join('');
-
-    // 3. Mobile Sticky Bar Sync
-    updateStickyBarContent();
-
-    // 4. Live Export Modal Refresh if Open
-    if (!els.exportModal.classList.contains('hidden')) {
-        refreshExportModalContent();
-    }
-}
-
-function updateStickyBarContent() {
-    if (state.activeTab === 'split' && latestPool) {
-        const sp = latestPool;
-        const amt = sp.method === 'equal' && sp.members.length > 0 ? sp.members[0].amountSettle : sp.totalSettle;
-        els.stickyAmount.textContent = `${sp.settleSymbol}${amt.toFixed(2)}`;
-        els.stickyDelta.classList.add('hidden');
-        els.stickyMeta.textContent = `${sp.members.length} 人 · 总计 ${sp.settleSymbol}${sp.totalSettle.toFixed(2)} ▾`;
-        els.stickyCopyBtn.textContent = '复制账单';
-        return;
-    }
-
-    if (!latestPortfolio) return;
-    const p = latestPortfolio;
-    const sym = p.settleSymbol;
-    els.stickyCopyBtn.textContent = '复制帖子';
-
-    if (p.hasAsk) {
-        els.stickyAmount.textContent = `${sym}${p.askPrice.toFixed(2)}`;
-        els.stickyDelta.classList.remove('hidden', 'text-red-600', 'dark:text-rose-400', 'text-emerald-600', 'dark:text-emerald-400');
-        const sign = p.askDelta >= 0.01 ? '+' : p.askDelta <= -0.01 ? '-' : '';
-        els.stickyDelta.textContent = `${sign}${sym}${Math.abs(p.askDelta).toFixed(2)}`;
-        els.stickyDelta.classList.add(
-            p.askDelta >= 0.01 ? 'text-red-600' : 'text-emerald-600',
-            p.askDelta >= 0.01 ? 'dark:text-rose-400' : 'dark:text-emerald-400'
-        );
-    } else {
-        els.stickyAmount.textContent = `${sym}${p.totalValue.toFixed(2)}`;
-        els.stickyDelta.classList.add('hidden');
-    }
-
-    if (p.activeMachines.length >= 2) {
-        els.stickyMeta.textContent = `${p.activeMachines.length} 台 · 价值 ${sym}${p.totalValue.toFixed(2)} ▾`;
-    } else {
-        const m = p.activeMachines[0] || p.allMachines[0];
-        els.stickyMeta.textContent = m
-            ? `${m.isExpired ? '已到期' : `剩 ${m.daysRemaining} 天`} · ${m.progress.toFixed(1)}% ▾`
-            : '0 天 ▾';
-    }
-}
-
-let stickyObserver = null;
-function setupStickyObserver() {
-    if (stickyObserver) stickyObserver.disconnect();
-    const target = state.activeTab === 'split' ? els.splitResultCard : els.resultCard;
-    if (!target || typeof IntersectionObserver === 'undefined') return;
-
-    stickyObserver = new IntersectionObserver(
-        (entries) => {
-            receiptOutOfView = !entries[0]?.isIntersecting;
-            syncStickyBarVisibility();
-        },
-        { threshold: 0.12, rootMargin: '0px 0px -56px 0px' }
-    );
-    stickyObserver.observe(target);
-}
-
-function syncStickyBarVisibility() {
-    const show = receiptOutOfView && !keyboardOpen && els.exportModal.classList.contains('hidden');
-    els.stickyValuationBar.classList.toggle('visible', show);
-}
-
-// Currency & Custom Rate Popover
-function openCurrencyPopover(anchorEl, target) {
-    currencyPopoverTarget = target;
-    const activeCode = getTargetCurrentCurrency(target);
-    const titleMap = {
-        nav: '汇率与常用币种',
-        settle: '结算币种',
-        splitSettle: '结算币种',
-        credit: '余额币种',
-        push: 'Push 费币种',
-        splitCurrency: '总费用币种'
-    };
-    els.currencyPopoverTitle.textContent = target?.type === 'machine' ? '购买币种' : (titleMap[target?.type] || '选择币种');
-    els.currencySearchInput.value = '';
-    syncPopoverCustomRateRow(activeCode);
-    renderCurrencyPopoverList();
-
-    els.currencyPopoverRoot.classList.remove('hidden');
-
-    if (window.innerWidth >= 640 && anchorEl) {
-        const rect = anchorEl.getBoundingClientRect();
-        const panelW = 288;
-        const left = Math.min(window.innerWidth - panelW - 12, Math.max(12, rect.left));
-        const spaceBelow = window.innerHeight - rect.bottom;
-        els.currencyPanel.style.left = `${left}px`;
-        els.currencyPanel.style.right = 'auto';
-        if (spaceBelow >= 280) {
-            els.currencyPanel.style.top = `${rect.bottom + 6}px`;
-            els.currencyPanel.style.bottom = 'auto';
+    if (isMulti) {
+        els.originalCurrencyValue.textContent = `共 ${active.length} 台 · 日均 ${sym}${p.totalDailySettle.toFixed(2)}`;
+        const avgPct = Math.round(active.reduce((s, item) => s + item.progress, 0) / active.length);
+        const maxDays = Math.max(...active.map((item) => item.daysRemaining));
+        els.daysLabelTitle.textContent = '最长剩余';
+        els.daysRemaining.textContent = String(maxDays);
+        els.daysUnitLabel.textContent = 'DAYS';
+        els.progressBar.style.width = `${Math.min(100, Math.max(0, avgPct))}%`;
+        els.progressText.textContent = `${avgPct}%`;
+    } else if (m0) {
+        if (m0.currency !== p.settleCurrency) {
+            els.originalCurrencyValue.textContent = `≈ ${m0.remainingOrig.toFixed(2)} ${m0.currency}`;
         } else {
-            els.currencyPanel.style.top = 'auto';
-            els.currencyPanel.style.bottom = `${window.innerHeight - rect.top + 6}px`;
+            els.originalCurrencyValue.textContent = `日均 ${sym}${m0.dailySettle.toFixed(2)} / 天`;
         }
+        const days = m0.daysRemaining;
+        const pct = days > 0 ? Math.max(1, Math.round(m0.progress)) : 0;
+        els.daysLabelTitle.textContent = '剩余天数';
+        els.daysRemaining.textContent = m0.useExactTime && m0.hoursRemaining > 0 ? `${days}天${m0.hoursRemaining}h` : String(days);
+        els.daysUnitLabel.textContent = m0.useExactTime && m0.hoursRemaining > 0 ? '' : 'DAYS';
+        els.progressBar.style.width = `${Math.min(100, pct)}%`;
+        els.progressText.textContent = `${pct}%`;
     } else {
-        els.currencyPanel.style.left = '';
-        els.currencyPanel.style.right = '';
-        els.currencyPanel.style.top = '';
-        els.currencyPanel.style.bottom = '';
+        const cur0 = v.machines[0]?.currency || 'USD';
+        els.originalCurrencyValue.textContent = `≈ 0.00 ${cur0}`;
+        els.daysLabelTitle.textContent = '剩余天数';
+        els.daysRemaining.textContent = '0';
+        els.daysUnitLabel.textContent = 'DAYS';
+        els.progressBar.style.width = '0%';
+        els.progressText.textContent = '0%';
     }
 
-    setTimeout(() => els.currencySearchInput.focus(), 30);
-}
-
-function closeCurrencyPopover() {
-    els.currencyPopoverRoot.classList.add('hidden');
-    currencyPopoverTarget = null;
-}
-
-function getTargetCurrentCurrency(target) {
-    if (!target) return 'USD';
-    if (target.type === 'nav') return getPrimaryWatchCurrency();
-    if (target.type === 'machine') return state.valuation.machines[target.idx]?.currency || 'USD';
-    if (target.type === 'settle') return state.valuation.settleCurrency;
-    if (target.type === 'credit') return state.valuation.fees.creditCurrency || state.valuation.settleCurrency;
-    if (target.type === 'push') return state.valuation.fees.pushCurrency || state.valuation.settleCurrency;
-    if (target.type === 'splitCurrency') return state.split.currency;
-    if (target.type === 'splitSettle') return state.split.settleCurrency;
-    return 'USD';
-}
-
-function applyCurrencySelection(code) {
-    if (!currencyPopoverTarget || !CURRENCY_SYMBOLS[code]) return;
-    const t = currencyPopoverTarget;
-    if (t.type === 'machine') {
-        const m = state.valuation.machines[t.idx];
-        if (m) {
-            m.currency = code;
-            m.rate = state.valuation.customRates[code] || '';
-        }
-        renderMachinesList();
-    } else if (t.type === 'settle') {
-        state.valuation.settleCurrency = code;
-        renderMachinesList();
-        renderResaleControls();
-    } else if (t.type === 'credit') {
-        state.valuation.fees.creditCurrency = code;
-        renderResaleControls();
-    } else if (t.type === 'push') {
-        state.valuation.fees.pushCurrency = code;
-        renderResaleControls();
-    } else if (t.type === 'splitCurrency') {
-        state.split.currency = code;
-        renderSplitForm();
-    } else if (t.type === 'splitSettle') {
-        state.split.settleCurrency = code;
-        renderSplitForm();
-    } else if (t.type === 'nav') {
-        if (state.activeTab === 'split') {
-            state.split.currency = code;
-            renderSplitForm();
-        } else if (state.valuation.machines[0]) {
-            state.valuation.machines[0].currency = code;
-            renderMachinesList();
-        }
+    // Optional credit / fee concise lines
+    if (p.creditSettle > 0) {
+        els.extraSummaryLine.textContent = `含附带余额 ${sym}${p.creditSettle.toFixed(2)}`;
+        els.extraSummaryLine.classList.remove('hidden');
+    } else {
+        els.extraSummaryLine.classList.add('hidden');
     }
 
-    updateNavRatePill();
-    recalculateAndRenderResults();
-    persistState();
-    closeCurrencyPopover();
+    if (p.hasAsk && (p.pushSettle > 0 || p.escrowSettle > 0)) {
+        els.feeSettlementLine.textContent = `买家实付 ${sym}${p.buyerTotal.toFixed(2)} · 卖家实收 ${sym}${p.sellerNet.toFixed(2)}`;
+        els.feeSettlementLine.classList.remove('hidden');
+    } else {
+        els.feeSettlementLine.classList.add('hidden');
+    }
+
+    // 2. Pool Split Calculation
+    const s = state.split;
+    latestPool = calculatePoolShares(s, state.ratesInfo.rates, v.customRates);
+    const sSym = latestPool.settleSymbol;
+    const rawConverted = roundCents(convertCurrency(Number(s.price) || 0, s.currency, s.settleCurrency, state.ratesInfo.rates, v.customRates));
+    els.splitPricePreview.textContent = s.settleCurrency === 'CNY' ? `≈${rawConverted.toFixed(2)}元` : `≈${sSym}${rawConverted.toFixed(2)}`;
+
+    const perPerson = latestPool.members.length > 0 ? latestPool.members[0].amountSettle : 0;
+    els.splitResultTitle.textContent = s.method === 'equal' ? '人均应付' : '分摊总额';
+    els.splitValSymbol.textContent = sSym;
+    els.splitFinalValue.textContent = (s.method === 'equal' ? perPerson : latestPool.totalSettle).toFixed(2);
+    els.splitResultSub.textContent = `总额 ${sSym}${latestPool.totalSettle.toFixed(2)} · ${latestPool.members.length} 人`;
+    els.splitMemberRows.innerHTML = latestPool.members.slice(0, 8).map((mem) => `
+        <div class="flex items-center justify-between text-slate-600 dark:text-zinc-400 tabular-nums">
+            <span class="truncate pr-2">${escapeXml(mem.name)} (${mem.sharePct.toFixed(1)}%)</span>
+            <span class="font-bold text-slate-800 dark:text-zinc-200">${escapeXml(sSym)}${mem.amountSettle.toFixed(2)}</span>
+        </div>`).join('');
+
+    if (state.modal.open) {
+        updateModalPreview();
+    }
 }
 
-function syncPopoverCustomRateRow(code) {
-    const watchCode = code === 'CNY' ? 'USD' : code;
-    els.customRateLabel.dataset.code = watchCode;
-    els.customRateLabel.textContent = `1 ${watchCode} = ¥`;
-    const customVal = state.valuation.customRates[watchCode] || '';
-    const liveVal = getEffectiveRate(watchCode, state.ratesInfo.rates, {});
-    els.popoverCustomRateInput.placeholder = liveVal.toFixed(4);
-    els.popoverCustomRateInput.value = customVal;
-}
-
-function renderCurrencyPopoverList() {
-    const q = els.currencySearchInput.value.trim().toLowerCase();
-    const current = getTargetCurrentCurrency(currencyPopoverTarget);
-    currencyActiveList = CURRENCY_LIST.filter((c) =>
-        !q || c.code.toLowerCase().includes(q) || c.name.toLowerCase().includes(q)
-    );
-    currencyHighlightIdx = currencyActiveList.findIndex((c) => c.code === current);
-
-    els.currencyListBox.innerHTML = currencyActiveList.map((c, idx) => {
-        const isSelected = c.code === current;
-        const rate = getEffectiveRate(c.code, state.ratesInfo.rates, state.valuation.customRates);
-        const isCustom = Boolean(state.valuation.customRates[c.code]);
-        return `
-            <button type="button" data-pick-code="${c.code}" data-cidx="${idx}"
-                    class="w-full px-3 py-2 rounded-lg flex items-center justify-between text-xs transition-colors ${isSelected
-                        ? 'bg-amber-500/15 text-amber-700 dark:text-amber-400 font-bold'
-                        : 'hover:bg-[#F3EFE6] dark:hover:bg-zinc-800/80 text-stone-800 dark:text-zinc-200'}">
-                <span class="flex items-center gap-2">
-                    <span class="w-7 text-left font-mono font-bold">${c.symbol}</span>
-                    <span class="font-mono font-semibold">${c.code}</span>
-                    <span class="text-[#8C857B] dark:text-zinc-400">${c.name}</span>
-                </span>
-                <span class="font-mono tabular-nums ${isCustom ? 'text-amber-600 dark:text-amber-400 font-bold' : 'text-[#8C857B] dark:text-zinc-400'}">
-                    ${c.code === 'CNY' ? '1.0000' : `¥${rate.toFixed(4)}`}
-                </span>
-            </button>
-        `;
-    }).join('') || '<div class="py-6 text-center text-xs text-stone-400">无匹配币种</div>';
-}
-
-// Export Modal
-function openExportModal() {
-    renderCardThemeGrid();
-    syncModalOptionChips();
-    syncModalMobileView();
-    refreshExportModalContent();
-    els.exportModal.classList.remove('hidden');
-    syncStickyBarVisibility();
-}
-
-function closeExportModal() {
-    els.exportModal.classList.add('hidden');
-    syncStickyBarVisibility();
-}
-
-function syncModalMobileView() {
-    const isMobile = window.innerWidth < 640;
-    const showCard = !isMobile || modalMobileView === 'card';
-    const showPost = !isMobile || modalMobileView === 'post';
-
-    els.modalPreviewPane.classList.toggle('hidden', !showCard);
-    els.modalControlsPane.classList.toggle('hidden', !showCard && !showPost);
-    els.cardOptionsGroup.classList.toggle('hidden', state.activeTab === 'split' || !showCard);
-    els.cardThemeGrid.parentElement.classList.toggle('hidden', !showCard);
-    els.postFormatSection.classList.toggle('hidden', !showPost);
-
-    els.modalTabCardBtn.className = `h-7 px-2.5 rounded-md text-xs font-bold ${modalMobileView === 'card' ? 'bg-white text-stone-900 shadow-sm dark:bg-[#141417] dark:text-amber-400' : 'text-stone-600 dark:text-zinc-400'}`;
-    els.modalTabPostBtn.className = `h-7 px-2.5 rounded-md text-xs font-bold ${modalMobileView === 'post' ? 'bg-white text-stone-900 shadow-sm dark:bg-[#141417] dark:text-amber-400' : 'text-stone-600 dark:text-zinc-400'}`;
-}
-
-function renderCardThemeGrid() {
-    els.cardThemeGrid.innerHTML = CARD_THEME_OPTIONS.map((t) => {
-        const active = state.cardTheme === t.id;
-        return `
-            <button type="button" data-card-theme="${t.id}"
-                    class="h-9 px-2 rounded-lg border text-xs font-semibold flex items-center justify-center gap-1.5 transition-all ${active
-                        ? 'border-amber-500 bg-amber-500/15 text-amber-700 dark:text-amber-400 font-bold'
-                        : 'border-[#DED8CC] dark:border-zinc-700 bg-white dark:bg-[#0B0B0E] text-stone-700 dark:text-zinc-300 hover:border-amber-500/60'}">
-                <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${t.dot}"></span>
-                <span>${t.label}</span>
-            </button>
-        `;
-    }).join('');
-}
-
-function syncModalOptionChips() {
-    document.querySelectorAll('.opt-chip').forEach((btn) => {
-        const key = btn.dataset.opt;
-        const active = Boolean(state.cardOptions[key]);
-        btn.className = `opt-chip h-8 px-2.5 rounded-md border text-xs font-semibold transition-colors ${active
-            ? 'border-amber-500 bg-amber-500/15 text-amber-700 dark:text-amber-400'
-            : 'border-[#DED8CC] dark:border-zinc-700 text-stone-500 dark:text-zinc-400'}`;
-    });
-
-    document.querySelectorAll('.post-fmt-btn').forEach((btn) => {
-        const active = btn.dataset.postFmt === state.postFormat;
-        btn.className = `post-fmt-btn h-7 px-2.5 rounded-md text-[11px] font-bold transition-all ${active
-            ? 'bg-white text-stone-900 shadow-sm dark:bg-[#141417] dark:text-amber-400'
-            : 'text-stone-600 dark:text-zinc-400'}`;
-    });
-
-    const canCopyImg = Boolean(navigator.clipboard && typeof window.ClipboardItem !== 'undefined' && window.isSecureContext);
-    els.modalCopyImgBtn.classList.toggle('hidden', !canCopyImg);
-}
-
-function getDynamicUrlsForExport() {
-    const origin = window.location.origin;
-    const base = `${origin}${window.location.pathname === '/' ? '' : window.location.pathname}`;
-    const cardQuery = encodeStateToQuery(state, {
+function buildShareCardUrl() {
+    const query = encodeStateToQuery(state, {
         tab: state.activeTab,
-        dailyAutoUpdate: state.cardOptions.dailyAutoUpdate,
-        cardTheme: state.cardTheme,
-        showOriginalPrice: state.cardOptions.showOriginalPrice,
-        showSpecs: state.cardOptions.showSpecs,
-        showDetails: state.cardOptions.showDetails,
-        showRates: state.cardOptions.showRates
+        dailyAutoUpdate: state.modal.dailyAutoUpdate,
+        cardTheme: state.modal.theme
     });
-    const shareQuery = encodeStateToQuery(state, {
-        tab: state.activeTab,
-        dailyAutoUpdate: false,
-        cardTheme: state.cardTheme
-    });
-    return {
-        cardImageUrl: state.cardOptions.includeCard ? `${origin}/card.svg${cardQuery ? `?${cardQuery}` : ''}` : '',
-        sharePageUrl: `${base}${shareQuery ? `?${shareQuery}` : ''}`
+    const params = new URLSearchParams(query);
+    params.set('theme', state.modal.theme);
+    return `${window.location.origin}/card.svg?${params.toString().replace(/%7E/gi, '~')}`;
+}
+
+function openImageModal() {
+    state.modal.open = true;
+    state.modal.theme = document.documentElement.classList.contains('dark') ? 'dark' : 'light';
+    els.openSvgLink.removeAttribute('href');
+    els.copySvgBtn.querySelector('span').textContent = 'SVG 链接';
+    updateModalPreview();
+
+    els.imageModal.classList.remove('hidden');
+    requestAnimationFrame(() => els.imageModal.classList.add('opacity-100'));
+}
+
+function closeImageModal() {
+    state.modal.open = false;
+    els.imageModal.classList.remove('opacity-100');
+    setTimeout(() => {
+        if (!state.modal.open) els.imageModal.classList.add('hidden');
+    }, 200);
+}
+
+function updateModalPreview() {
+    const isDark = resolveCardTheme(state.modal.theme).dark;
+    els.cardThemeDarkBtn.setAttribute('aria-pressed', String(isDark));
+    els.cardThemeDarkBtn.classList.toggle('is-active', isDark);
+    els.cardThemeLightBtn.setAttribute('aria-pressed', String(!isDark));
+    els.cardThemeLightBtn.classList.toggle('is-active', !isDark);
+    els.cardDailyToggleBtn.setAttribute('aria-pressed', String(state.modal.dailyAutoUpdate));
+    els.cardDailyToggleBtn.classList.toggle('is-active', state.modal.dailyAutoUpdate);
+    els.cardDailyToggleBtn.textContent = state.modal.dailyAutoUpdate ? '每日更新' : '锁定快照';
+    els.cardFmtToggleBtn.textContent = state.modal.format === 'bbcode' ? 'BBCode' : 'MD';
+    els.cardFmtToggleBtn.setAttribute('aria-pressed', String(state.modal.format === 'bbcode'));
+    els.cardFmtToggleBtn.classList.toggle('is-active', state.modal.format === 'bbcode');
+    els.copyMdBtn.querySelector('span').textContent = state.modal.format === 'bbcode' ? '复制 BBCode' : '复制 MD';
+
+    // Reset open link when options change
+    els.openSvgLink.removeAttribute('href');
+    els.copySvgBtn.querySelector('span').textContent = 'SVG 链接';
+
+    state.modal.svgUrl = buildShareCardUrl();
+    const opts = {
+        theme: state.modal.theme,
+        dailyAutoUpdate: state.modal.dailyAutoUpdate,
+        showSpecs: true
     };
+
+    const animatedSvg = state.activeTab === 'split'
+        ? renderPoolCardSvg(latestPool, { ...opts, animated: true })
+        : renderCardSvg(latestPortfolio, { ...opts, animated: true });
+    state.modal.staticSvg = state.activeTab === 'split'
+        ? renderPoolCardSvg(latestPool, { ...opts, animated: false })
+        : renderCardSvg(latestPortfolio, { ...opts, animated: false });
+
+    els.svgPreviewHost.innerHTML = animatedSvg;
 }
 
-function refreshExportModalContent() {
-    if (state.activeTab === 'split' && latestPool) {
-        latestSvgMarkup = renderPoolCardSvg(latestPool, { theme: state.cardTheme });
-        els.svgPreviewHost.innerHTML = latestSvgMarkup;
-        els.postOutputArea.value = buildPoolText(latestPool);
-        return;
-    }
-
-    if (!latestPortfolio) return;
-    latestSvgMarkup = renderCardSvg(latestPortfolio, {
-        theme: state.cardTheme,
-        dailyAutoUpdate: state.cardOptions.dailyAutoUpdate,
-        showOriginalPrice: state.cardOptions.showOriginalPrice,
-        showSpecs: state.cardOptions.showSpecs,
-        showDetails: state.cardOptions.showDetails,
-        showRates: state.cardOptions.showRates
+function bindEvents() {
+    // Theme & Tab
+    els.themeToggle.addEventListener('click', () => {
+        const isDark = document.documentElement.classList.toggle('dark');
+        localStorage.setItem('theme', isDark ? 'dark' : 'light');
     });
-    els.svgPreviewHost.innerHTML = latestSvgMarkup;
 
-    const { cardImageUrl, sharePageUrl } = getDynamicUrlsForExport();
-    els.postOutputArea.value = buildTradePost(latestPortfolio, {
-        format: state.postFormat,
-        showOriginalPrice: state.cardOptions.showOriginalPrice,
-        showSpecs: state.cardOptions.showSpecs,
-        showDetails: state.cardOptions.showDetails,
-        showRates: state.cardOptions.showRates,
-        cardImageUrl,
-        sharePageUrl
-    });
-}
-
-async function writeTextToClipboard(text) {
-    if (navigator.clipboard && window.isSecureContext) {
-        try {
-            await navigator.clipboard.writeText(text);
-            return true;
-        } catch {
-            // fallback
-        }
-    }
-    const ta = document.createElement('textarea');
-    ta.value = text;
-    ta.setAttribute('readonly', '');
-    ta.style.position = 'fixed';
-    ta.style.opacity = '0';
-    document.body.appendChild(ta);
-    ta.select();
-    let ok = false;
-    try {
-        ok = document.execCommand('copy');
-    } finally {
-        document.body.removeChild(ta);
-    }
-    return ok;
-}
-
-async function copyActivePostText() {
-    if (state.activeTab === 'split' && latestPool) {
-        const ok = await writeTextToClipboard(buildPoolText(latestPool));
-        showToast(ok ? '已复制分摊账单' : '复制失败');
-        return;
-    }
-    if (!latestPortfolio) return;
-    const { cardImageUrl, sharePageUrl } = getDynamicUrlsForExport();
-    const text = buildTradePost(latestPortfolio, {
-        format: state.postFormat,
-        showOriginalPrice: state.cardOptions.showOriginalPrice,
-        showSpecs: state.cardOptions.showSpecs,
-        showDetails: state.cardOptions.showDetails,
-        showRates: state.cardOptions.showRates,
-        cardImageUrl,
-        sharePageUrl
-    });
-    const ok = await writeTextToClipboard(text);
-    showToast(ok ? '已复制交易帖' : '复制失败');
-}
-
-async function copyShareUrl() {
-    const q = encodeStateToQuery(state, {
-        tab: state.activeTab,
-        dailyAutoUpdate: false,
-        cardTheme: state.cardTheme
-    });
-    const url = `${window.location.origin}${window.location.pathname}${q ? `?${q}` : ''}`;
-    const ok = await writeTextToClipboard(url);
-    showToast(ok ? '已复制分享链接' : '复制失败');
-}
-
-function resetCurrentTab() {
-    if (state.activeTab === 'split') {
-        state.split = makeDefaultSplitState();
-        localStorage.removeItem(STORAGE_SPLIT_KEY);
-        renderSplitForm();
-    } else {
-        state.valuation = makeDefaultValuationState();
-        localStorage.removeItem(STORAGE_VAL_KEY);
-        renderMachinesList();
-        renderResaleControls();
-    }
-    if (window.location.search) {
-        window.history.replaceState({}, '', window.location.pathname);
-    }
-    updateNavRatePill();
-    recalculateAndRenderResults();
-    showToast('已重置');
-}
-
-function triggerBlobDownload(blob, filename) {
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = filename;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-
-function bindGlobalEvents() {
     els.tabValuationBtn.addEventListener('click', () => switchTab('valuation'));
     els.tabSplitBtn.addEventListener('click', () => switchTab('split'));
-    els.themeToggle.addEventListener('click', toggleTheme);
-    els.shareLinkBtn.addEventListener('click', copyShareUrl);
-    els.resetBtn.addEventListener('click', resetCurrentTab);
-    els.navRatePill.addEventListener('click', () => openCurrencyPopover(els.navRatePill, { type: 'nav' }));
 
-    // Machines Container Event Delegation
+    // Machines Container delegated events
     els.machinesContainer.addEventListener('input', (e) => {
-        const target = e.target;
-        const idx = Number(target.dataset.idx);
+        const t = e.target;
+        const field = t.dataset.field;
+        if (!field) return;
+        const idx = Number(t.dataset.idx);
         const m = state.valuation.machines[idx];
 
-        if (target.dataset.hw) {
-            if (!m) return;
-            m.hw[target.dataset.hw] = target.value;
-            recalculateAndRenderResults();
-            debouncedPersist();
-            return;
-        }
-
-        const field = target.dataset.field;
-        if (!field) return;
-
         if (field === 'tradeDate') {
-            state.valuation.tradeDate = target.value || getNowUTC8().date;
-            document.querySelectorAll('[data-trade-display]').forEach((el) => {
-                el.textContent = formatDateDisplay(state.valuation.tradeDate);
+            state.valuation.tradeDate = t.value;
+            els.machinesContainer.querySelectorAll('input[data-field="tradeDate"]').forEach((el) => {
+                if (el !== t) el.value = t.value;
+                syncDateDisplayEl(el);
             });
-            state.valuation.machines.forEach((item, i) => {
-                if (item.daysInputMode && Number.isFinite(item._lockedDays)) {
-                    item.dueDate = addDaysISO(state.valuation.tradeDate, item._lockedDays);
-                    const disp = document.querySelector(`[data-due-display="${i}"]`);
-                    if (disp) disp.textContent = formatDateDisplay(item.dueDate);
+        } else if (field === 'tradeTime') {
+            state.valuation.tradeTime = t.value || '00:00';
+        } else if (m) {
+            if (field === 'price') {
+                const v = parseFloat(t.value);
+                t.classList.toggle('input-invalid', t.value.trim() !== '' && (!Number.isFinite(v) || v < 0));
+                m.price = t.value;
+            } else if (field === 'renewPrice') {
+                m.renewPrice = t.value;
+            } else if (field === 'name') {
+                m.name = t.value;
+                if (idx === 0 && document.activeElement !== els.machineNameInput) {
+                    els.machineNameInput.value = t.value;
                 }
-            });
-            recalculateAndRenderResults();
-            debouncedPersist();
-            return;
-        }
-
-        if (field === 'tradeTime') {
-            state.valuation.tradeTime = target.value || '00:00';
-            recalculateAndRenderResults();
-            debouncedPersist();
-            return;
-        }
-
-        if (!m) return;
-
-        if (field === 'price') {
-            if (Number(target.value) < 0) target.value = '0';
-            m.price = target.value;
-            const previewEl = document.querySelector(`[data-preview-idx="${idx}"]`);
-            if (previewEl) {
-                const sym = CURRENCY_SYMBOLS[state.valuation.settleCurrency] || '';
-                const val = roundCents(convertCurrency(Number(m.price) || 0, m.currency, state.valuation.settleCurrency, state.ratesInfo.rates, state.valuation.customRates));
-                previewEl.textContent = `≈ ${sym}${val.toFixed(2)}`;
+            } else if (field === 'dueDate') {
+                m.dueDate = t.value;
+                syncDateDisplayEl(t);
+            } else if (field === 'dueTime') {
+                m.dueTime = t.value || '00:00';
+            } else if (field === 'remainingDays') {
+                const days = Math.max(0, Math.min(36500, Math.round(Number(t.value) || 0)));
+                m.dueDate = addDaysISO(state.valuation.tradeDate, days);
             }
-        } else if (field === 'renewPrice') {
-            if (Number(target.value) < 0) target.value = '0';
-            m.renewPrice = target.value;
-        } else if (field === 'name') {
-            m.name = target.value;
-        } else if (field === 'dueDate') {
-            m.dueDate = target.value;
-            const disp = document.querySelector(`[data-due-display="${idx}"]`);
-            if (disp) disp.textContent = formatDateDisplay(m.dueDate);
-        } else if (field === 'dueTime') {
-            m.dueTime = target.value || '00:00';
-        } else if (field === 'remainingDaysInput') {
-            const d = Math.max(0, Math.round(Number(target.value) || 0));
-            m._lockedDays = d;
-            m.dueDate = addDaysISO(state.valuation.tradeDate, d);
-        } else if (field === 'customCycle') {
-            const d = Math.max(1, Math.round(Number(target.value) || 365));
-            m.cycle = d;
-        } else if (field === 'itemAsk') {
-            m.itemAsk = target.value;
         }
-
         recalculateAndRenderResults();
         debouncedPersist();
     });
 
-    els.machinesContainer.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter' && e.target.dataset.customTagIdx !== undefined) {
-            e.preventDefault();
-            const idx = Number(e.target.dataset.customTagIdx);
+    els.machinesContainer.addEventListener('change', (e) => {
+        const t = e.target;
+        if (t.dataset.field === 'currency') {
+            const idx = Number(t.dataset.idx);
             const m = state.valuation.machines[idx];
-            const tag = sanitizeText(e.target.value, 14);
-            if (m && tag && m.tags.length < 6 && !m.tags.includes(tag)) {
-                m.tags.push(tag);
-                renderMachinesList();
-                recalculateAndRenderResults();
-                persistState();
-            }
+            if (!m) return;
+            m.currency = t.value;
+            const symEl = els.machinesContainer.querySelector(`[data-sym-idx="${idx}"]`);
+            const displayEl = els.machinesContainer.querySelector(`[data-cur-display="${idx}"]`);
+            const priceEl = els.machinesContainer.querySelector(`input[data-field="price"][data-idx="${idx}"]`);
+            if (symEl) symEl.textContent = CURRENCY_SYMBOLS[m.currency] || m.currency;
+            if (displayEl) displayEl.textContent = CURRENCY_LABEL_MAP[m.currency] || m.currency;
+            adjustSymbolPadding(priceEl, symEl);
+            syncRateInputFromState();
+            recalculateAndRenderResults();
+            persistState();
         }
     });
 
     els.machinesContainer.addEventListener('click', (e) => {
-        const btn = e.target.closest('button[data-action]');
+        const dateWrap = e.target.closest('.date-input-wrapper');
+        if (dateWrap && (e.target.closest('.date-input-icon') || document.documentElement.classList.contains('is-firefox'))) {
+            const input = dateWrap.querySelector('input[type="date"]');
+            if (input) {
+                try {
+                    if (typeof input.showPicker === 'function') input.showPicker();
+                    else input.focus();
+                } catch { input.focus(); }
+            }
+            return;
+        }
+
+        const btn = e.target.closest('[data-action]');
         if (!btn) return;
         const action = btn.dataset.action;
         const idx = Number(btn.dataset.idx);
         const m = state.valuation.machines[idx];
 
-        if (action === 'add-machine') {
-            addNewMachine();
-            return;
-        }
-        if (action === 'toggle-exact-time') {
-            const next = !state.valuation.useExactTime;
-            state.valuation.useExactTime = next;
-            if (next) {
-                const nowTime = getNowUTC8().time;
-                state.valuation.tradeTime = nowTime;
-                state.valuation.machines.forEach((item) => {
-                    item.dueTime = nowTime;
-                });
-            }
-            renderMachinesList();
+        if (action === 'set-cycle' && m) {
+            m.cycle = Number(btn.dataset.days) || 365;
+            const group = btn.closest('[data-cycle-group]');
+            group?.querySelectorAll('.cycle-btn').forEach((b) => {
+                b.setAttribute('aria-pressed', String(Number(b.dataset.days) === m.cycle));
+            });
+            if (idx === 0) els.customCycleInput.value = '';
             recalculateAndRenderResults();
             persistState();
-            return;
-        }
-        if (!m) return;
-
-        if (action === 'toggle-collapse') {
+        } else if (action === 'toggle-days-mode' && m) {
+            m.daysInputMode = !m.daysInputMode;
+            renderMachinesList();
+            recalculateAndRenderResults();
+        } else if (action === 'toggle-collapse' && m) {
             m.collapsed = !m.collapsed;
             renderMachinesList();
-        } else if (action === 'duplicate-machine') {
-            if (state.valuation.machines.length >= 20) {
-                showToast('最多添加 20 台');
-                return;
-            }
-            const clone = makeMachine({
-                ...m,
-                id: `m_${Date.now()}`,
-                hw: { ...m.hw },
-                tags: [...(m.tags || [])],
-                collapsed: false
-            });
-            state.valuation.machines.splice(idx + 1, 0, clone);
+        } else if (action === 'duplicate-machine' && m && state.valuation.machines.length < 20) {
+            state.valuation.machines.splice(idx + 1, 0, makeMachine({ ...m, id: undefined, hw: { ...m.hw }, tags: [...(m.tags || [])], collapsed: false }));
             renderMachinesList();
-            renderResaleControls();
+            renderMoreDrawerControls();
             recalculateAndRenderResults();
             persistState();
-        } else if (action === 'remove-machine') {
+        } else if (action === 'remove-machine' && state.valuation.machines.length > 1) {
             state.valuation.machines.splice(idx, 1);
-            if (state.valuation.machines.length === 1) {
-                state.valuation.machines[0].collapsed = false;
-            }
             renderMachinesList();
-            renderResaleControls();
-            recalculateAndRenderResults();
-            persistState();
-        } else if (action === 'toggle-spec') {
-            m.specOpen = !m.specOpen;
-            renderMachinesList();
-        } else if (action === 'toggle-tag') {
-            const tag = btn.dataset.tag;
-            if (!m.tags) m.tags = [];
-            const pos = m.tags.indexOf(tag);
-            if (pos >= 0) {
-                m.tags.splice(pos, 1);
-            } else if (m.tags.length < 6) {
-                m.tags.push(tag);
-            } else {
-                showToast('最多选 6 个标签');
-                return;
-            }
-            renderMachinesList();
-            recalculateAndRenderResults();
-            persistState();
-        } else if (action === 'pick-machine-currency') {
-            openCurrencyPopover(btn, { type: 'machine', idx });
-        } else if (action === 'toggle-diff-renew') {
-            m.hasDiffRenewal = !m.hasDiffRenewal;
-            renderMachinesList();
-            recalculateAndRenderResults();
-            persistState();
-        } else if (action === 'toggle-more-cycle') {
-            m.moreCycleOpen = !m.moreCycleOpen;
-            renderMachinesList();
-        } else if (action === 'set-cycle') {
-            m.cycle = Number(btn.dataset.days) || 365;
-            renderMachinesList();
-            recalculateAndRenderResults();
-            persistState();
-        } else if (action === 'toggle-days-mode') {
-            m.daysInputMode = !m.daysInputMode;
-            if (m.daysInputMode) {
-                const dueUtc = parseDateUTC(m.dueDate);
-                const tradeUtc = parseDateUTC(state.valuation.tradeDate);
-                m._lockedDays = dueUtc !== null && tradeUtc !== null
-                    ? Math.max(0, Math.round((dueUtc - tradeUtc) / 86_400_000))
-                    : 0;
-            }
-            renderMachinesList();
-        }
-    });
-
-    els.addMachineBottomBtn.addEventListener('click', addNewMachine);
-
-    // Resale & Fees Controls
-    els.resaleToggleBtn.addEventListener('click', () => {
-        state.valuation.resaleOpen = !state.valuation.resaleOpen;
-        renderResaleControls();
-    });
-    els.feesToggleBtn.addEventListener('click', () => {
-        state.valuation.feesOpen = !state.valuation.feesOpen;
-        renderResaleControls();
-    });
-    els.askModeGroup.addEventListener('click', (e) => {
-        const modeBtn = e.target.closest('.ask-mode-btn');
-        if (modeBtn) {
-            state.valuation.pricing.scope = 'bundle';
-            state.valuation.pricing.askMode = modeBtn.dataset.askMode;
-            renderMachinesList();
-            renderResaleControls();
+            renderMoreDrawerControls();
+            syncRateInputFromState();
             recalculateAndRenderResults();
             persistState();
         }
     });
-    els.perMachineScopeBtn.addEventListener('click', () => {
-        state.valuation.pricing.scope = 'per_machine';
+
+    els.addMachineBottomBtn.addEventListener('click', () => {
+        if (state.valuation.machines.length >= 20) return showToast('最多支持 20 台');
+        state.valuation.machines.push(makeMachine());
         renderMachinesList();
-        renderResaleControls();
+        renderMoreDrawerControls();
         recalculateAndRenderResults();
         persistState();
     });
-    els.floorIntBtn.addEventListener('click', () => {
-        state.valuation.pricing.floorInteger = !state.valuation.pricing.floorInteger;
-        renderResaleControls();
-        recalculateAndRenderResults();
-        persistState();
-    });
-    els.askValueInput.addEventListener('input', () => {
-        state.valuation.pricing.askValue = els.askValueInput.value;
+
+    // Inline rate input & refresh
+    els.customRate.addEventListener('input', () => {
+        const raw = els.customRate.value.trim();
+        const val = parseFloat(raw);
+        const invalid = raw !== '' && (!Number.isFinite(val) || val <= 0);
+        els.customRate.classList.toggle('input-invalid', invalid);
+        const cur = state.valuation.machines[0]?.currency || 'USD';
+        if (cur !== 'CNY') {
+            if (!invalid && raw !== '') {
+                state.valuation.customRates[cur] = raw;
+                if (state.valuation.machines[0]) state.valuation.machines[0].rate = raw;
+            } else if (raw === '') {
+                delete state.valuation.customRates[cur];
+                if (state.valuation.machines[0]) state.valuation.machines[0].rate = '';
+            }
+        }
         recalculateAndRenderResults();
         debouncedPersist();
     });
-    els.settleCurrencyBtn.addEventListener('click', () => openCurrencyPopover(els.settleCurrencyBtn, { type: 'settle' }));
-    els.creditCurrencyBtn.addEventListener('click', () => openCurrencyPopover(els.creditCurrencyBtn, { type: 'credit' }));
-    els.pushCurrencyBtn.addEventListener('click', () => openCurrencyPopover(els.pushCurrencyBtn, { type: 'push' }));
 
+    els.refreshRateBtn.addEventListener('click', () => refreshLiveRates(true));
+
+    // More drawer toggles
+    els.moreOptionsBtn.addEventListener('click', () => {
+        state.moreOpen = !state.moreOpen;
+        renderMoreDrawerControls();
+    });
+
+    els.toggleMultiBtn.addEventListener('click', () => {
+        if (state.valuation.machines.length >= 20) return showToast('最多支持 20 台');
+        state.valuation.machines.push(makeMachine());
+        renderMachinesList();
+        renderMoreDrawerControls();
+        recalculateAndRenderResults();
+        persistState();
+    });
+
+    els.toggleSpecPanelBtn.addEventListener('click', () => {
+        state.specOpen = !state.specOpen;
+        renderMoreDrawerControls();
+    });
+
+    els.toggleDiffRenewBtn.addEventListener('click', () => {
+        const m0 = state.valuation.machines[0];
+        if (!m0) return;
+        m0.hasDiffRenewal = !m0.hasDiffRenewal;
+        renderMachinesList();
+        renderMoreDrawerControls();
+        recalculateAndRenderResults();
+        persistState();
+    });
+
+    els.toggleFeesPanelBtn.addEventListener('click', () => {
+        state.feesOpen = !state.feesOpen;
+        renderMoreDrawerControls();
+    });
+
+    els.toggleExactTimeBtn.addEventListener('click', () => {
+        state.valuation.useExactTime = !state.valuation.useExactTime;
+        renderMachinesList();
+        renderMoreDrawerControls();
+        recalculateAndRenderResults();
+        persistState();
+    });
+
+    els.toggleFloorBtn.addEventListener('click', () => {
+        state.valuation.pricing.floorInteger = !state.valuation.pricing.floorInteger;
+        renderMoreDrawerControls();
+        recalculateAndRenderResults();
+        persistState();
+    });
+
+    els.settleCurrencySelect.addEventListener('change', () => {
+        state.valuation.settleCurrency = els.settleCurrencySelect.value;
+        renderMoreDrawerControls();
+        recalculateAndRenderResults();
+        persistState();
+    });
+
+    els.customCycleInput.addEventListener('input', () => {
+        const days = Math.round(Number(els.customCycleInput.value));
+        const m0 = state.valuation.machines[0];
+        if (!m0) return;
+        if (days >= 1 && days <= 3650) {
+            m0.cycle = days;
+            els.machinesContainer.querySelectorAll('[data-cycle-group="0"] .cycle-btn').forEach((b) => {
+                b.setAttribute('aria-pressed', String(Number(b.dataset.days) === days));
+            });
+            recalculateAndRenderResults();
+            debouncedPersist();
+        }
+    });
+
+    // Spec sub-panel inputs
+    els.machineNameInput.addEventListener('input', () => {
+        if (state.valuation.machines[0]) state.valuation.machines[0].name = els.machineNameInput.value;
+        renderMoreDrawerControls();
+        recalculateAndRenderResults();
+        debouncedPersist();
+    });
+
+    [
+        [els.hwCpuInput, 'cpu'],
+        [els.hwMemInput, 'mem'],
+        [els.hwDiskInput, 'disk'],
+        [els.hwTrafficInput, 'traffic'],
+        [els.hwBwInput, 'bw']
+    ].forEach(([el, key]) => {
+        el.addEventListener('input', () => {
+            if (state.valuation.machines[0]) state.valuation.machines[0].hw[key] = el.value;
+            recalculateAndRenderResults();
+            debouncedPersist();
+        });
+    });
+
+    els.routeTagsBox.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-route-tag]');
+        if (!btn || !state.valuation.machines[0]) return;
+        const tag = btn.dataset.routeTag;
+        const tags = state.valuation.machines[0].tags || [];
+        const i = tags.indexOf(tag);
+        if (i >= 0) tags.splice(i, 1);
+        else if (tags.length < 6) tags.push(tag);
+        state.valuation.machines[0].tags = tags;
+        renderMoreDrawerControls();
+        recalculateAndRenderResults();
+        persistState();
+    });
+
+    // Fees sub-panel inputs
     els.creditInput.addEventListener('input', () => {
         state.valuation.fees.credit = els.creditInput.value;
         recalculateAndRenderResults();
         debouncedPersist();
+    });
+    els.creditCurrencySelect.addEventListener('change', () => {
+        state.valuation.fees.creditCurrency = els.creditCurrencySelect.value;
+        recalculateAndRenderResults();
+        persistState();
     });
     els.pushFeeInput.addEventListener('input', () => {
         state.valuation.fees.pushFee = els.pushFeeInput.value;
         recalculateAndRenderResults();
         debouncedPersist();
     });
+    els.pushCurrencySelect.addEventListener('change', () => {
+        state.valuation.fees.pushCurrency = els.pushCurrencySelect.value;
+        recalculateAndRenderResults();
+        persistState();
+    });
+    els.pushPayerBtn.addEventListener('click', () => {
+        const cur = state.valuation.fees.pushPayer || 'buyer';
+        state.valuation.fees.pushPayer = PAYER_ORDER[(PAYER_ORDER.indexOf(cur) + 1) % PAYER_ORDER.length];
+        renderMoreDrawerControls();
+        recalculateAndRenderResults();
+        persistState();
+    });
     els.escrowPctInput.addEventListener('input', () => {
         state.valuation.fees.escrowPct = els.escrowPctInput.value;
         recalculateAndRenderResults();
         debouncedPersist();
     });
-    els.pushPayerBtn.addEventListener('click', () => {
-        const cur = state.valuation.fees.pushPayer || 'buyer';
-        state.valuation.fees.pushPayer = PAYER_ORDER[(PAYER_ORDER.indexOf(cur) + 1) % PAYER_ORDER.length];
-        renderResaleControls();
-        recalculateAndRenderResults();
-        persistState();
-    });
     els.escrowPayerBtn.addEventListener('click', () => {
         const cur = state.valuation.fees.escrowPayer || 'buyer';
         state.valuation.fees.escrowPayer = PAYER_ORDER[(PAYER_ORDER.indexOf(cur) + 1) % PAYER_ORDER.length];
-        renderResaleControls();
+        renderMoreDrawerControls();
         recalculateAndRenderResults();
         persistState();
     });
 
-    // Receipt Buttons
-    els.copyPostBtn.addEventListener('click', copyActivePostText);
-    els.openCardModalBtn.addEventListener('click', openExportModal);
+    // Share link & Reset
+    els.shareLinkBtn.addEventListener('click', () => {
+        const q = encodeStateToQuery(state, { tab: state.activeTab, dailyAutoUpdate: false });
+        const url = `${window.location.origin}${window.location.pathname}${q ? `?${q}` : ''}`;
+        copyText(url, () => showToast('分享链接已复制'));
+    });
 
-    // Split Form Controls
+    els.resetBtn.addEventListener('click', () => {
+        state.valuation = makeDefaultValuationState();
+        state.specOpen = false;
+        state.feesOpen = false;
+        state.quoteLastEdited = 'premium';
+        els.premiumInput.value = '';
+        els.salePriceInput.value = '';
+        renderAll();
+        persistState();
+        showToast('已重置');
+    });
+
+    // Click Hero Value to Copy Amount
+    const copyHeroAmount = () => {
+        const amt = els.finalValue.textContent.trim();
+        if (!amt) return;
+        copyText(amt, () => {
+            els.amountCopyTip.classList.add('show');
+            clearTimeout(amountTipTimer);
+            amountTipTimer = setTimeout(() => els.amountCopyTip.classList.remove('show'), 1500);
+        });
+    };
+    els.finalValue.addEventListener('click', copyHeroAmount);
+    els.finalValue.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            copyHeroAmount();
+        }
+    });
+
+    // Inline Quote Inputs (Bidirectional Premium <-> Sale Price)
+    els.premiumInput.addEventListener('input', () => {
+        state.quoteLastEdited = 'premium';
+        recalculateAndRenderResults();
+        debouncedPersist();
+    });
+    els.premiumInput.addEventListener('blur', () => {
+        syncInlineQuoteFields(latestPortfolio?.totalValue || 0, { formatActive: true });
+        persistState();
+    });
+    els.salePriceInput.addEventListener('input', () => {
+        const v = parseFloat(els.salePriceInput.value);
+        els.salePriceInput.classList.toggle('input-invalid', els.salePriceInput.value.trim() !== '' && (!Number.isFinite(v) || v < 0));
+        state.quoteLastEdited = 'sale';
+        recalculateAndRenderResults();
+        debouncedPersist();
+    });
+    els.salePriceInput.addEventListener('blur', () => {
+        syncInlineQuoteFields(latestPortfolio?.totalValue || 0, { formatActive: true });
+        persistState();
+    });
+
+    // Bottom Action Bar
+    els.copyBtn.addEventListener('click', () => {
+        const text = buildTradePost(latestPortfolio, { format: 'markdown' });
+        copyText(text, () => flashButtonCopied(els.copyBtn, '复制文本'));
+    });
+    els.imgBtn.addEventListener('click', openImageModal);
+
+    // Split View Events
     els.splitBenchRenewBtn.addEventListener('click', () => {
         state.split.benchmark = 'renew';
         renderSplitForm();
@@ -1843,42 +1396,40 @@ function bindGlobalEvents() {
         recalculateAndRenderResults();
         persistState();
     });
-    els.splitSettleBtn.addEventListener('click', () => openCurrencyPopover(els.splitSettleBtn, { type: 'splitSettle' }));
-    els.splitCurrencyBtn.addEventListener('click', () => openCurrencyPopover(els.splitCurrencyBtn, { type: 'splitCurrency' }));
+    els.splitSettleSelect.addEventListener('change', () => {
+        state.split.settleCurrency = els.splitSettleSelect.value;
+        recalculateAndRenderResults();
+        persistState();
+    });
+    els.splitCurrencySelect.addEventListener('change', () => {
+        state.split.currency = els.splitCurrencySelect.value;
+        if (els.splitCurrencyDisplay) els.splitCurrencyDisplay.textContent = CURRENCY_LABEL_MAP[state.split.currency] || state.split.currency;
+        els.splitCurrencySymbol.textContent = CURRENCY_SYMBOLS[state.split.currency] || state.split.currency;
+        adjustSymbolPadding(els.splitPriceInput, els.splitCurrencySymbol);
+        recalculateAndRenderResults();
+        persistState();
+    });
     els.splitPriceInput.addEventListener('input', () => {
         state.split.price = els.splitPriceInput.value;
         recalculateAndRenderResults();
         debouncedPersist();
     });
     els.splitCycleGrid.addEventListener('click', (e) => {
-        const b = e.target.closest('[data-split-cycle]');
-        if (!b) return;
-        state.split.cycle = Number(b.dataset.splitCycle) || 30;
+        const btn = e.target.closest('[data-split-cycle]');
+        if (!btn) return;
+        state.split.cycle = Number(btn.dataset.splitCycle) || 30;
         renderSplitForm();
         recalculateAndRenderResults();
         persistState();
     });
-    els.splitCustomCycleToggle.addEventListener('click', () => {
-        state.split.customCycleOpen = !state.split.customCycleOpen;
-        renderSplitForm();
-    });
-    els.splitCustomCycleInput.addEventListener('input', () => {
-        const d = Math.max(1, Math.round(Number(els.splitCustomCycleInput.value) || 30));
-        state.split.cycle = d;
-        recalculateAndRenderResults();
-        debouncedPersist();
-    });
-    els.splitDueDate.addEventListener('input', () => {
-        state.split.dueDate = els.splitDueDate.value;
-        els.splitDueDisplay.textContent = formatDateDisplay(state.split.dueDate);
-        recalculateAndRenderResults();
-        debouncedPersist();
-    });
-    els.splitTradeDate.addEventListener('input', () => {
-        state.split.tradeDate = els.splitTradeDate.value;
-        els.splitTradeDisplay.textContent = formatDateDisplay(state.split.tradeDate);
-        recalculateAndRenderResults();
-        debouncedPersist();
+    [els.splitDueDate, els.splitTradeDate].forEach((el) => {
+        el.addEventListener('input', () => {
+            if (el === els.splitDueDate) state.split.dueDate = el.value;
+            else state.split.tradeDate = el.value;
+            syncDateDisplayEl(el);
+            recalculateAndRenderResults();
+            debouncedPersist();
+        });
     });
     els.splitEqualModeBtn.addEventListener('click', () => {
         state.split.method = 'equal';
@@ -1894,13 +1445,13 @@ function bindGlobalEvents() {
     });
     els.splitMinusBtn.addEventListener('click', () => {
         state.split.memberCount = Math.max(1, (Number(state.split.memberCount) || 4) - 1);
-        renderSplitForm();
+        els.splitCountInput.value = String(state.split.memberCount);
         recalculateAndRenderResults();
         persistState();
     });
     els.splitPlusBtn.addEventListener('click', () => {
         state.split.memberCount = Math.min(50, (Number(state.split.memberCount) || 4) + 1);
-        renderSplitForm();
+        els.splitCountInput.value = String(state.split.memberCount);
         recalculateAndRenderResults();
         persistState();
     });
@@ -1909,195 +1460,117 @@ function bindGlobalEvents() {
         recalculateAndRenderResults();
         debouncedPersist();
     });
-    document.querySelectorAll('.split-preset-chip').forEach((btn) => {
-        btn.addEventListener('click', () => {
-            state.split.method = 'equal';
-            state.split.memberCount = Number(btn.dataset.splitPreset) || 4;
-            renderSplitForm();
-            recalculateAndRenderResults();
-            persistState();
-        });
-    });
     els.addSplitMemberBtn.addEventListener('click', () => {
         if (state.split.members.length >= 50) return;
-        const n = state.split.members.length + 1;
-        state.split.members.push({ id: `u_${Date.now()}`, name: `成员 ${n}`, weight: 1, days: state.split.cycle });
+        state.split.members.push({
+            id: `u_${Date.now()}`,
+            name: `成员 ${state.split.members.length + 1}`,
+            weight: 1,
+            days: state.split.cycle
+        });
         renderSplitForm();
         recalculateAndRenderResults();
         persistState();
     });
     els.splitMembersList.addEventListener('input', (e) => {
-        const idx = Number(e.target.dataset.midx);
-        const field = e.target.dataset.memberField;
+        const t = e.target;
+        const field = t.dataset.memberField;
+        const idx = Number(t.dataset.midx);
         const mem = state.split.members[idx];
-        if (!mem || !field) return;
-        mem[field] = e.target.value;
+        if (!field || !mem) return;
+        mem[field] = field === 'name' ? t.value : Number(t.value);
         recalculateAndRenderResults();
         debouncedPersist();
     });
     els.splitMembersList.addEventListener('click', (e) => {
         const btn = e.target.closest('[data-remove-member]');
-        if (!btn) return;
-        if (state.split.members.length <= 1) return;
+        if (!btn || state.split.members.length <= 1) return;
         state.split.members.splice(Number(btn.dataset.removeMember), 1);
         renderSplitForm();
         recalculateAndRenderResults();
         persistState();
     });
-    els.copyPoolBtn.addEventListener('click', copyActivePostText);
-    els.openPoolCardBtn.addEventListener('click', openExportModal);
+    els.copyPoolBtn.addEventListener('click', () => {
+        copyText(buildPoolText(latestPool), () => flashButtonCopied(els.copyPoolBtn, '复制账单'));
+    });
+    els.openPoolCardBtn.addEventListener('click', openImageModal);
 
-    // Sticky Bar
-    els.stickyJumpBtn.addEventListener('click', () => {
-        const target = state.activeTab === 'split' ? els.splitResultCard : els.resultCard;
-        target.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        target.classList.remove('receipt-flash');
-        void target.offsetWidth;
-        target.classList.add('receipt-flash');
+    // Image Preview Modal Events
+    els.closeImageModalBtn.addEventListener('click', closeImageModal);
+    els.imageModal.addEventListener('click', (e) => {
+        if (e.target === els.imageModal) closeImageModal();
     });
-    els.stickyCopyBtn.addEventListener('click', copyActivePostText);
-    els.stickyCardBtn.addEventListener('click', openExportModal);
-
-    // Currency Popover Events
-    els.currencyBackdrop.addEventListener('click', closeCurrencyPopover);
-    els.currencySearchInput.addEventListener('input', renderCurrencyPopoverList);
-    els.currencySearchInput.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape') {
-            closeCurrencyPopover();
-        } else if (e.key === 'ArrowDown' && currencyActiveList.length > 0) {
-            e.preventDefault();
-            currencyHighlightIdx = (currencyHighlightIdx + 1) % currencyActiveList.length;
-            const btn = els.currencyListBox.querySelector(`[data-cidx="${currencyHighlightIdx}"]`);
-            btn?.focus();
-        } else if (e.key === 'Enter' && currencyActiveList.length > 0) {
-            e.preventDefault();
-            const pick = currencyActiveList[Math.max(0, currencyHighlightIdx)] || currencyActiveList[0];
-            if (pick) applyCurrencySelection(pick.code);
-        }
+    els.cardThemeDarkBtn.addEventListener('click', () => {
+        state.modal.theme = 'dark';
+        updateModalPreview();
     });
-    els.currencyListBox.addEventListener('click', (e) => {
-        const btn = e.target.closest('[data-pick-code]');
-        if (btn) applyCurrencySelection(btn.dataset.pickCode);
+    els.cardThemeLightBtn.addEventListener('click', () => {
+        state.modal.theme = 'light';
+        updateModalPreview();
     });
-    els.refreshRatesBtn.addEventListener('click', () => refreshLiveRates(true));
-    els.popoverCustomRateInput.addEventListener('input', () => {
-        const code = els.customRateLabel.dataset.code || 'USD';
-        const val = els.popoverCustomRateInput.value.trim();
-        if (val && Number(val) > 0) {
-            state.valuation.customRates[code] = val;
-        } else {
-            delete state.valuation.customRates[code];
-        }
-        updateNavRatePill();
-        renderMachinesList();
-        recalculateAndRenderResults();
-        debouncedPersist();
+    els.cardDailyToggleBtn.addEventListener('click', () => {
+        state.modal.dailyAutoUpdate = !state.modal.dailyAutoUpdate;
+        updateModalPreview();
     });
-    els.restoreLiveRateBtn.addEventListener('click', () => {
-        const code = els.customRateLabel.dataset.code || 'USD';
-        delete state.valuation.customRates[code];
-        els.popoverCustomRateInput.value = '';
-        updateNavRatePill();
-        renderMachinesList();
-        recalculateAndRenderResults();
-        persistState();
-        showToast('已恢复实时汇率');
+    els.cardFmtToggleBtn.addEventListener('click', () => {
+        state.modal.format = state.modal.format === 'markdown' ? 'bbcode' : 'markdown';
+        updateModalPreview();
     });
 
-    // Export Modal Events
-    els.closeModalBtn.addEventListener('click', closeExportModal);
-    els.exportModal.addEventListener('click', (e) => {
-        if (e.target === els.exportModal) closeExportModal();
+    els.copyMdBtn.addEventListener('click', () => {
+        const url = state.modal.svgUrl;
+        const text = state.modal.format === 'bbcode'
+            ? `[img]${url}[/img]`
+            : `![🐔 VPS 剩余价值](${url})`;
+        const restore = state.modal.format === 'bbcode' ? '复制 BBCode' : '复制 MD';
+        copyText(text, () => flashButtonCopied(els.copyMdBtn, restore));
     });
-    els.modalTabCardBtn.addEventListener('click', () => {
-        modalMobileView = 'card';
-        syncModalMobileView();
+
+    els.copySvgBtn.addEventListener('click', () => {
+        const url = state.modal.svgUrl;
+        copyText(url, () => {
+            els.copySvgBtn.querySelector('span').textContent = '已复制 ✓';
+            els.openSvgLink.href = url;
+        });
     });
-    els.modalTabPostBtn.addEventListener('click', () => {
-        modalMobileView = 'post';
-        syncModalMobileView();
-    });
-    els.cardThemeGrid.addEventListener('click', (e) => {
-        const btn = e.target.closest('[data-card-theme]');
-        if (!btn) return;
-        state.cardTheme = btn.dataset.cardTheme;
-        renderCardThemeGrid();
-        refreshExportModalContent();
-        persistState();
-    });
-    els.cardOptionsGroup.addEventListener('click', (e) => {
-        const btn = e.target.closest('.opt-chip');
-        if (!btn) return;
-        const key = btn.dataset.opt;
-        state.cardOptions[key] = !state.cardOptions[key];
-        syncModalOptionChips();
-        refreshExportModalContent();
-    });
-    els.postFormatSection.addEventListener('click', (e) => {
-        const btn = e.target.closest('.post-fmt-btn');
-        if (!btn) return;
-        state.postFormat = btn.dataset.postFmt;
-        syncModalOptionChips();
-        refreshExportModalContent();
-    });
-    els.modalCopyPostBtn.addEventListener('click', async () => {
-        const ok = await writeTextToClipboard(els.postOutputArea.value);
-        showToast(ok ? '已复制帖子' : '复制失败');
-    });
-    els.modalDownloadSvgBtn.addEventListener('click', () => {
-        if (!latestSvgMarkup) return;
-        const stamp = (state.valuation.tradeDate || getNowUTC8().date).replace(/-/g, '');
-        triggerBlobDownload(new Blob([latestSvgMarkup], { type: 'image/svg+xml;charset=utf-8' }), `vps-${stamp}.svg`);
-        showToast('已下载 SVG');
-    });
-    els.modalDownloadPngBtn.addEventListener('click', async () => {
-        if (!latestSvgMarkup) return;
+
+    els.copyImgBtn.addEventListener('click', async () => {
+        const label = els.copyImgBtn.querySelector('span');
+        els.copyImgBtn.disabled = true;
+        label.textContent = '复制中…';
         try {
-            const blob = await svgToPngBlob(latestSvgMarkup, 3);
-            const stamp = (state.valuation.tradeDate || getNowUTC8().date).replace(/-/g, '');
-            triggerBlobDownload(blob, `vps-${stamp}.png`);
-            showToast('已下载 PNG');
+            await copySvgAsPng(state.modal.staticSvg, 2);
+            flashButtonCopied(els.copyImgBtn, '复制图片');
         } catch {
-            showToast('PNG 生成失败');
+            showToast('当前环境不支持复制图片，请下载 WebP');
+            label.textContent = '复制图片';
+        } finally {
+            els.copyImgBtn.disabled = false;
         }
     });
-    els.modalCopyImgBtn.addEventListener('click', async () => {
-        if (!latestSvgMarkup) return;
+
+    els.downloadWebpBtn.addEventListener('click', async () => {
+        const label = els.downloadWebpBtn.querySelector('span');
+        els.downloadWebpBtn.disabled = true;
+        label.textContent = '生成中…';
         try {
-            await copySvgAsPng(latestSvgMarkup, 3);
-            showToast('图片已复制');
+            const blob = await svgToWebpBlob(state.modal.staticSvg, 2);
+            const isWebp = blob.type === 'image/webp';
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = isWebp ? 'VPS-剩余价值.webp' : 'VPS-剩余价值.png';
+            a.click();
+            setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+            label.textContent = '下载 WebP';
         } catch {
-            showToast('复制失败，请下载 PNG');
+            showToast('生成图片失败');
+            label.textContent = '重试下载';
+        } finally {
+            els.downloadWebpBtn.disabled = false;
         }
     });
 
     document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape') {
-            if (!els.currencyPopoverRoot.classList.contains('hidden')) closeCurrencyPopover();
-            else if (!els.exportModal.classList.contains('hidden')) closeExportModal();
-        }
+        if (e.key === 'Escape' && state.modal.open) closeImageModal();
     });
-
-    if (window.visualViewport) {
-        window.visualViewport.addEventListener('resize', () => {
-            keyboardOpen = window.visualViewport.height < window.innerHeight * 0.76;
-            syncStickyBarVisibility();
-        });
-    }
-    window.addEventListener('resize', () => {
-        if (!els.exportModal.classList.contains('hidden')) syncModalMobileView();
-    });
-}
-
-function addNewMachine() {
-    if (state.valuation.machines.length >= 20) {
-        showToast('最多添加 20 台');
-        return;
-    }
-    const baseDue = addDaysISO(state.valuation.tradeDate || getNowUTC8().date, 365);
-    state.valuation.machines.push(makeMachine({ dueDate: baseDue }));
-    renderMachinesList();
-    renderResaleControls();
-    recalculateAndRenderResults();
-    persistState();
 }
