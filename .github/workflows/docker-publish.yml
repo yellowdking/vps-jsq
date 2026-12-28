@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   test:
@@ -31,19 +31,10 @@ jobs:
       - name: Build production assets
         run: npm run build
 
-      - name: Package dist archive
-        run: |
-          test -f dist/index.html
-          tar -czf vps-jsq-dist.tar.gz -C dist .
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: vps-jsq-dist
-          path: vps-jsq-dist.tar.gz
-          retention-days: 7
-
   docker:
     needs: test
+    env:
+      DOCKER_BUILD_RECORD_UPLOAD: 'false'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -65,9 +56,11 @@ jobs:
           done
           curl -fsS http://127.0.0.1:3000/healthz | grep -q "^ok$"
           curl -fsSI http://127.0.0.1:3000/ | grep -iq "x-content-type-options: nosniff"
-          curl -fsS http://127.0.0.1:3000/ | grep -q "VPS 剩余价值"
+          curl -fsS http://127.0.0.1:3000/ -o /tmp/vps-index.html
+          grep -q "VPS 剩余价值" /tmp/vps-index.html
           curl -fsS http://127.0.0.1:3000/api/rates | grep -q "USDT"
-          curl -fsS "http://127.0.0.1:3000/card.svg?price=36.99&currency=USD&cycle=365&due=2027-08-17" | grep -q "<svg"
+          curl -fsS "http://127.0.0.1:3000/card.svg?price=36.99&currency=USD&cycle=365&due=2027-08-17" -o /tmp/vps-card.svg
+          grep -q "<svg" /tmp/vps-card.svg
 
       - name: Check Docker Hub credentials
         if: github.event_name != 'pull_request'
@@ -79,7 +72,8 @@ jobs:
           if [ -n "$DOCKERHUB_USERNAME" ] && [ -n "$DOCKERHUB_TOKEN" ]; then
             echo "enabled=true" >> "$GITHUB_OUTPUT"
           else
-            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "::error::Docker Hub credentials are missing, image was not published"
+            exit 1
           fi
 
       - name: Login to Docker Hub
@@ -96,6 +90,7 @@ jobs:
         with:
           images: ${{ secrets.DOCKERHUB_USERNAME }}/vps-jsq
           tags: |
+            type=sha,format=long
             type=semver,pattern={{version}}
             type=raw,value=latest,enable={{is_default_branch}}
 
@@ -110,46 +105,3 @@ jobs:
           labels: ${{ steps.dockerhub_meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
-
-  release:
-    needs: [test, docker]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-
-      - uses: actions/download-artifact@v4
-        with:
-          name: vps-jsq-dist
-
-      - name: Create GitHub Release when version tag is new
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          VERSION=$(node -p "require('./package.json').version")
-          TAG="v${VERSION}"
-          if git rev-parse "$TAG" >/dev/null 2>&1; then
-            echo "Tag $TAG already exists, skipping release creation."
-            exit 0
-          fi
-          {
-            echo "## vps-jsq ${TAG}"
-            cat <<'EOF'
-
-          ### Docker 一键运行（端口 3000）
-          ```bash
-          docker run -d --name vps-jsq -p 3000:3000 --restart unless-stopped bbplin/vps-jsq:latest
-          ```
-
-          ### 核心更新
-          - 自研 Liquid Glass 圆润液态磨砂币种浮层菜单（双栏圆角网格 + 实时汇率速览），彻底告别系统方框原生下拉菜单
-          - 全面同心圆角几何升级（主卡片 26px / 控件 12px / 胶囊底座 14px）与环境氛围光折射底纹
-          - 新增溢价率百分比微徽章与原币/日均成本直观展示，同步升级 704×380 横版动效磨砂 SVG 卡片圆角与景深质感
-          EOF
-          } > release-notes.md
-          gh release create "$TAG" vps-jsq-dist.tar.gz \
-            --target "$GITHUB_SHA" \
-            --title "VPS 剩余价值计算器 ${TAG}" \
-            --notes-file release-notes.md
