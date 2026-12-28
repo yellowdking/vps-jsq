@@ -4,8 +4,6 @@ export {
     DEFAULT_FALLBACK_RATES,
     CURRENCY_LIST,
     CYCLE_OPTIONS,
-    VALID_CYCLES,
-    VENDOR_PRESETS,
     ROUTE_TAG_PRESETS,
     MS_PER_MINUTE,
     MS_PER_DAY,
@@ -18,7 +16,6 @@ export {
     getNowUTC8,
     parseDateUTC,
     parseTimeHHMM,
-    formatDateISO,
     addDaysISO,
     formatDateDisplay,
     getCycleLabel
@@ -27,10 +24,8 @@ export { sanitizeText, normalizeHardware, buildSpecBadges } from './core/specs.j
 export { calculateRemainingValue, calculateMachineValuation } from './core/valuation.js';
 export { splitFeeCents, calculatePortfolioValuation } from './core/portfolio.js';
 export { calculatePoolShares } from './core/pool.js';
-export { buildMarkdownSummary, buildTradePost, buildPoolText } from './share/text.js';
+export { buildTradePost, buildPoolText } from './share/text.js';
 export {
-    parseShareParams,
-    buildShareQuery,
     encodeStateToQuery,
     decodeStateFromQuery
 } from './share/codec.js';

@@ -108,34 +108,11 @@ function buildSvgResponsePayload(search, ratesSnapshot, nowMs = Date.now()) {
         const ttl = Math.min(1800, nowUTC8.secToMidnight);
         cacheControl = `public, max-age=${ttl}, s-maxage=${ttl}, stale-while-revalidate=60`;
     } else {
-        const fallbackValuation = {
-            machines: [
-                {
-                    id: 'm1',
-                    name: '',
-                    price: '0',
-                    currency: 'USD',
-                    cycle: 365,
-                    dueDate: addDaysISO(nowUTC8.date, 365),
-                    dueTime: '00:00',
-                    hasDiffRenewal: false,
-                    renewPrice: '',
-                    rate: '',
-                    itemAsk: '',
-                    hw: {},
-                    tags: []
-                }
-            ],
+        const stateForCalc = decoded?.valuation ?? {
+            machines: [{ price: '0', currency: 'USD', cycle: 365, dueDate: addDaysISO(nowUTC8.date, 365) }],
             tradeDate: nowUTC8.date,
-            tradeTime: nowUTC8.time,
-            useExactTime: false,
-            settleCurrency: 'CNY',
-            customRates: {},
-            pricing: { scope: 'bundle', askMode: 'price', askValue: '', floorInteger: false },
-            fees: {}
+            customRates: {}
         };
-
-        const stateForCalc = decoded?.valuation || fallbackValuation;
         const portfolio = calculatePortfolioValuation(stateForCalc, ratesSnapshot.rates);
         const dailyAutoUpdate = decoded ? decoded.dailyAutoUpdate : true;
         const theme = effectiveParams.get('theme') || decoded?.cardTheme || 'dark';

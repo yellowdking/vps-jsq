@@ -14,7 +14,6 @@ import { copyText, flashButtonCopied } from './clipboard.js';
 import { openCurrencyMenu } from './currency.js';
 import { openImageModal } from './modal.js';
 import { refreshPool } from './results.js';
-import { getCycleTheme } from '../cycles.js';
 
 export function renderSplitForm() {
     const s = state.split;
@@ -28,9 +27,8 @@ export function renderSplitForm() {
     if (document.activeElement !== els.splitPriceInput) els.splitPriceInput.value = s.price || '';
 
     els.splitCycleGrid.innerHTML = MAIN_CYCLES.map((opt) => {
-        const theme = getCycleTheme(opt.days);
         const active = Number(s.cycle) === opt.days;
-        return `<button type="button" data-split-cycle="${opt.days}" aria-pressed="${active ? 'true' : 'false'}" class="cycle-btn" style="--cycle-light:${theme.light};--cycle-dark:${theme.dark}">${opt.label}</button>`;
+        return `<button type="button" data-split-cycle="${opt.days}" aria-pressed="${active ? 'true' : 'false'}" class="cycle-btn" style="--cycle-light:${opt.light};--cycle-dark:${opt.dark}">${opt.label}</button>`;
     }).join('');
 
     els.splitDatesRow.classList.toggle('hidden', !isRem);

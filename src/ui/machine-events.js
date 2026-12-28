@@ -25,9 +25,7 @@ export function bindMachineEvents() {
             state.valuation.machines.forEach((machine, i) => {
                 const paid = results.portfolio?.allMachines[i]?.renewalCycles;
                 if (!machine.hasDiffRenewal || !paid || paid <= Number(machine.prepaidRenewals || 0)) return;
-                machine.prepaidRenewals = String(paid);
-                const input = els.machinesContainer.querySelector(`[data-field="prepaidRenewals"][data-idx="${i}"]`);
-                if (input) input.value = machine.prepaidRenewals;
+                machine.prepaidRenewals = paid;
             });
         }
         if (field === 'tradeDate') {
@@ -39,15 +37,13 @@ export function bindMachineEvents() {
         } else if (field === 'tradeTime') {
             state.valuation.tradeTime = t.value || '00:00';
         } else if (m) {
+            if (['dueDate', 'dueTime', 'remainingDays'].includes(field)) m.prepaidRenewals = 0;
             if (field === 'price') {
                 const v = parseFloat(t.value);
                 t.classList.toggle('input-invalid', t.value.trim() !== '' && (!Number.isFinite(v) || v < 0));
                 m.price = t.value;
             } else if (field === 'renewPrice') {
                 m.renewPrice = t.value;
-            } else if (field === 'prepaidRenewals') {
-                m.prepaidRenewals = t.validity.valid ? t.value : '';
-                t.classList.toggle('input-invalid', !t.validity.valid);
             } else if (field === 'name') {
                 m.name = t.value;
                 if (idx === 0 && document.activeElement !== els.machineNameInput) {
@@ -100,7 +96,9 @@ export function bindMachineEvents() {
                 persistState();
             });
         } else if (action === 'set-cycle' && m) {
-            m.cycle = Number(btn.dataset.days) || 365;
+            const cycle = Number(btn.dataset.days);
+            if (cycle !== m.cycle) m.prepaidRenewals = 0;
+            m.cycle = cycle;
             const group = btn.closest('[data-cycle-group]');
             group?.querySelectorAll('.cycle-btn').forEach((b) => {
                 b.setAttribute('aria-pressed', String(Number(b.dataset.days) === m.cycle));

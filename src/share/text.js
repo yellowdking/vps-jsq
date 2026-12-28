@@ -1,35 +1,6 @@
 import { formatMoney } from '../core/money.js';
 
 /**
- * Build a Markdown summary suitable for forums / chat sharing (v2.0.0 compatible).
- */
-export function buildMarkdownSummary({
-    price,
-    currency,
-    rate,
-    cycleLabel,
-    tradeDate,
-    dueDate,
-    result
-}) {
-    const safePrice = Number.isFinite(Number(price)) ? Math.max(0, Number(price)) : 0;
-    const safeRate = Number.isFinite(Number(rate)) ? Math.max(0, Number(rate)) : 0;
-    const priceText = price === '' || price === undefined || price === null ? '0' : String(price);
-    const rateText = rate === '' || rate === undefined || rate === null ? safeRate.toFixed(4) : String(rate);
-    const cnyPrice = (safePrice * safeRate).toFixed(2);
-    const dailyCNY = result.dailyCNY.toFixed(2);
-
-    return [
-        '## VPS 剩余价值',
-        `- 交易日期：${tradeDate || '--'}`,
-        `- 外币汇率：1 ${currency} ≈ ${rateText} CNY`,
-        `- 续费价格：${priceText} ${currency}/${cycleLabel}（约 ¥${cnyPrice}，日均 ¥${dailyCNY}）`,
-        `- 剩余天数：${result.daysRemaining} 天（${dueDate || '--'} 到期）`,
-        `- 剩余价值：¥${result.remainingCNY.toFixed(2)}（约 ${result.remainingOrig.toFixed(2)} ${currency}）`
-    ].join('\n');
-}
-
-/**
  * Build concise trade post text in Markdown / BBCode / Plain Text.
  */
 export function buildTradePost(portfolio, options = {}) {

@@ -99,6 +99,7 @@ export function bindOptionsEvents() {
         const m0 = state.valuation.machines[0];
         if (!m0) return;
         m0.hasDiffRenewal = !m0.hasDiffRenewal;
+        if (!m0.hasDiffRenewal) m0.prepaidRenewals = 0;
         renderMachinesList();
         renderMoreDrawerControls();
         refreshValuation();
@@ -139,6 +140,7 @@ export function bindOptionsEvents() {
         const m0 = state.valuation.machines[0];
         if (!m0) return;
         if (days >= 1 && days <= 3650) {
+            if (m0.cycle !== days) m0.prepaidRenewals = 0;
             m0.cycle = days;
             els.machinesContainer.querySelectorAll('[data-cycle-group="0"] .cycle-btn').forEach((b) => {
                 b.setAttribute('aria-pressed', String(Number(b.dataset.days) === days));

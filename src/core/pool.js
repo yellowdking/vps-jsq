@@ -25,7 +25,6 @@ export function calculatePoolShares(splitState = {}, rates = DEFAULT_FALLBACK_RA
     const dueDate = splitState.dueDate || addDaysISO(tradeDate, cycleDays);
 
     let totalOrig = priceOrig;
-    let remainingMeta = null;
     if (benchmark === 'remaining') {
         const val = calculateMachineValuation(
             {
@@ -37,7 +36,6 @@ export function calculatePoolShares(splitState = {}, rates = DEFAULT_FALLBACK_RA
             },
             { settleCurrency, rates, customRates }
         );
-        remainingMeta = val;
         totalOrig = val.remainingOrig;
     }
 
@@ -82,30 +80,6 @@ export function calculatePoolShares(splitState = {}, rates = DEFAULT_FALLBACK_RA
 
     const totalScaledW = prepared.reduce((acc, m) => acc + m.scaledW, 0n);
 
-    if (totalScaledW === 0n || totalCents === 0n) {
-        return {
-            benchmark,
-            method,
-            currency,
-            settleCurrency,
-            settleSymbol: CURRENCY_SYMBOLS[settleCurrency] || settleCurrency,
-            cycleDays,
-            cycleLabel: getCycleLabel(cycleDays),
-            priceOrig,
-            totalOrig: roundCents(totalOrig),
-            totalSettle,
-            tradeDate,
-            dueDate,
-            remainingMeta,
-            members: prepared.map((m) => ({
-                ...m,
-                sharePct: 0,
-                amountSettle: 0,
-                monthlySettle: 0
-            }))
-        };
-    }
-
     const allocations = prepared.map((m) => {
         if (m.scaledW === 0n) {
             return { ...m, baseCents: 0, rem: -1n };
@@ -134,7 +108,7 @@ export function calculatePoolShares(splitState = {}, rates = DEFAULT_FALLBACK_RA
 
     const members = allocations.map((a) => {
         const amountSettle = a.baseCents / 100;
-        const sharePct = totalScaledW > 0n
+        const sharePct = totalCents > 0n && totalScaledW > 0n
             ? Number((a.scaledW * 10000n) / totalScaledW) / 100
             : 0;
         const activeDays = method === 'weighted' && a.days > 0 ? a.days : cycleDays;
@@ -158,12 +132,10 @@ export function calculatePoolShares(splitState = {}, rates = DEFAULT_FALLBACK_RA
         settleSymbol: CURRENCY_SYMBOLS[settleCurrency] || settleCurrency,
         cycleDays,
         cycleLabel: getCycleLabel(cycleDays),
-        priceOrig,
         totalOrig: roundCents(totalOrig),
         totalSettle,
         tradeDate,
         dueDate,
-        remainingMeta,
         members
     };
 }

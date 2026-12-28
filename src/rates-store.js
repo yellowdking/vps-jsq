@@ -1,4 +1,4 @@
-import { CURRENCY_SYMBOLS, DEFAULT_FALLBACK_RATES } from './calculator.js';
+import { CURRENCY_SYMBOLS, DEFAULT_FALLBACK_RATES } from './core/constants.js';
 
 const CODES = Object.keys(CURRENCY_SYMBOLS);
 
@@ -25,7 +25,7 @@ function normalizeRatesMap(rawMap, extraUsdt) {
     return Object.keys(out).length >= 5 ? out : null;
 }
 
-export const RATE_SOURCES = [
+const RATE_SOURCES = [
     {
         name: 'jsDelivr-CurrencyAPI',
         url: 'https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/cny.json',

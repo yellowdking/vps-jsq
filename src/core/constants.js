@@ -1,18 +1,3 @@
-export const CURRENCY_SYMBOLS = {
-    USD: '$',
-    USDT: '₮',
-    CNY: '¥',
-    EUR: '€',
-    GBP: '£',
-    JPY: '¥',
-    KRW: '₩',
-    HKD: 'HK$',
-    TWD: 'NT$',
-    CAD: 'C$',
-    SGD: 'S$',
-    AUD: 'A$'
-};
-
 // Offline reference rates (CNY per 1 unit of currency)
 export const DEFAULT_FALLBACK_RATES = {
     CNY: 1,
@@ -44,32 +29,17 @@ export const CURRENCY_LIST = [
     { code: 'KRW', name: '韩元', symbol: '₩' }
 ];
 
+export const CURRENCY_SYMBOLS = Object.fromEntries(CURRENCY_LIST.map(({ code, symbol }) => [code, symbol]));
+
 export const CYCLE_OPTIONS = [
-    { days: 30, label: '月付' },
-    { days: 90, label: '季付' },
-    { days: 180, label: '半年' },
-    { days: 365, label: '年付' },
-    { days: 730, label: '两年' },
-    { days: 1095, label: '三年' },
-    { days: 1460, label: '四年' },
-    { days: 1825, label: '五年' }
-];
-
-export const VALID_CYCLES = CYCLE_OPTIONS.map((c) => c.days);
-
-export const VENDOR_PRESETS = [
-    '搬瓦工 CN2 GIA',
-    'DMIT',
-    'RackNerd',
-    '斯巴达 Spartan',
-    '绿云 GreenCloud',
-    'Claw',
-    'Misaka',
-    'Sharon',
-    'VMISS',
-    'Netcup',
-    'Hetzner',
-    'OVH'
+    { days: 30, label: '月付', light: '#2563eb', dark: '#7db5ff' },
+    { days: 90, label: '季付', light: '#0f8175', dark: '#45d9c3' },
+    { days: 180, label: '半年', light: '#7c3aed', dark: '#b69bff' },
+    { days: 365, label: '年付', light: '#f59e0b', dark: '#fbbf24' },
+    { days: 730, label: '两年', light: '#be326b', dark: '#fb8eb7' },
+    { days: 1095, label: '三年', light: '#4d7c0f', dark: '#a3d85d' },
+    { days: 1460, label: '四年', light: '#0284c7', dark: '#38bdf8' },
+    { days: 1825, label: '五年', light: '#9333ea', dark: '#c084fc' }
 ];
 
 export const ROUTE_TAG_PRESETS = [

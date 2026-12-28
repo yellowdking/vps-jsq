@@ -1,17 +1,19 @@
+import { readFileSync } from 'node:fs';
 import { defineConfig } from 'vite';
 import { createAppServer } from './server.js';
 import { createRatesStore } from './src/rates-store.js';
 
+const { version } = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'));
+
 function devApiPlugin() {
     const ratesStore = createRatesStore();
-    let appHandler = null;
 
     return {
         name: 'vps-jsq-dev-api',
         configureServer(server) {
             ratesStore.startBackground();
             const app = createAppServer({ distDir: '__none__', ratesStore });
-            appHandler = app.server.listeners('request')[0];
+            const appHandler = app.server.listeners('request')[0];
 
             server.middlewares.use((req, res, next) => {
                 const url = req.url || '';
@@ -64,12 +66,12 @@ function inlineEntryAssetsPlugin() {
 }
 
 export default defineConfig({
-    plugins: [devApiPlugin(), inlineEntryAssetsPlugin()],
+    plugins: [
+        { name: 'app-version', transformIndexHtml: (html) => html.replace('__APP_VERSION__', version) },
+        devApiPlugin(),
+        inlineEntryAssetsPlugin()
+    ],
     server: {
-        port: 3000,
-        host: true
-    },
-    preview: {
         port: 3000,
         host: true
     },

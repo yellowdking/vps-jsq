@@ -5,7 +5,6 @@ import { sanitizeText, normalizeHardware, buildSpecBadges } from './specs.js';
 
 /**
  * Compute remaining VPS value, days, daily cost, and progress percentage.
- * Preserves v2.0.0 signature and exact behavior.
  */
 export function calculateRemainingValue({
     price,
@@ -41,20 +40,19 @@ export function calculateRemainingValue({
     const dueUtc = parseDateUTC(dueDate);
     const tradeUtc = parseDateUTC(tradeDate);
 
-    if (dueUtc === null || tradeUtc === null) {
+    const validDates = dueUtc !== null && tradeUtc !== null;
+    const timeDelta = useExactTime ? (parseTimeHHMM(dueTime) ?? 0) - (parseTimeHHMM(tradeTime) ?? 0) : 0;
+    const remainingMs = validDates ? dueUtc - tradeUtc + timeDelta : 0;
+    if (remainingMs <= 0) {
         return {
-            validDates: false,
+            validDates,
             totalCNY,
             dailyOrig,
             dailyCNY,
-            diffDays: 0,
-            effectiveDays: 0,
             daysRemaining: 0,
             hoursRemaining: 0,
-            minutesRemaining: 0,
-            usedDays: 0,
             baseDays: safeCycle,
-            isExpired: false,
+            isExpired: validDates,
             remainingOrig: 0,
             remainingCNY: 0,
             progress: 0,
@@ -62,68 +60,11 @@ export function calculateRemainingValue({
         };
     }
 
-    let effectiveDays = 0;
-    let diffDays = 0;
-    let daysRemaining = 0;
-    let hoursRemaining = 0;
-    let minutesRemaining = 0;
-
-    if (useExactTime) {
-        const dueMs = dueUtc + (parseTimeHHMM(dueTime) ?? 0);
-        const tradeMs = tradeUtc + (parseTimeHHMM(tradeTime) ?? 0);
-        const deltaMs = dueMs - tradeMs;
-        if (deltaMs <= 0) {
-            return {
-                validDates: true,
-                totalCNY,
-                dailyOrig,
-                dailyCNY,
-                diffDays: Math.floor(deltaMs / MS_PER_DAY),
-                effectiveDays: 0,
-                daysRemaining: 0,
-                hoursRemaining: 0,
-                minutesRemaining: 0,
-                usedDays: safeCycle,
-                baseDays: safeCycle,
-                isExpired: true,
-                remainingOrig: 0,
-                remainingCNY: 0,
-                progress: 0,
-                visualProgress: 0
-            };
-        }
-        const totalMinutes = Math.round(deltaMs / MS_PER_MINUTE);
-        effectiveDays = totalMinutes / 1440;
-        const roundedHours = Math.round(totalMinutes / 60);
-        daysRemaining = Math.floor(roundedHours / 24);
-        hoursRemaining = roundedHours % 24;
-        minutesRemaining = totalMinutes < 30 ? totalMinutes : 0;
-        diffDays = effectiveDays;
-    } else {
-        diffDays = Math.round((dueUtc - tradeUtc) / MS_PER_DAY);
-        if (diffDays <= 0) {
-            return {
-                validDates: true,
-                totalCNY,
-                dailyOrig,
-                dailyCNY,
-                diffDays,
-                effectiveDays: 0,
-                daysRemaining: 0,
-                hoursRemaining: 0,
-                minutesRemaining: 0,
-                usedDays: safeCycle,
-                baseDays: safeCycle,
-                isExpired: true,
-                remainingOrig: 0,
-                remainingCNY: 0,
-                progress: 0,
-                visualProgress: 0
-            };
-        }
-        effectiveDays = diffDays;
-        daysRemaining = diffDays;
-    }
+    // Round only the displayed duration. Value always uses the exact time interval.
+    const effectiveDays = remainingMs / MS_PER_DAY;
+    const roundedHours = Math.round(remainingMs / (60 * MS_PER_MINUTE));
+    const daysRemaining = Math.floor(roundedHours / 24);
+    const hoursRemaining = roundedHours % 24;
 
     // FIFO amortized remaining value across current & pre-paid renewal cycles
     const cyclesCount = Math.ceil(effectiveDays / safeCycle);
@@ -139,9 +80,8 @@ export function calculateRemainingValue({
     const baseDays = safeCycle * (renewalCycles + 1);
     const progress = (effectiveDays / baseDays) * 100;
     const visualProgress = Math.min(100, Math.max(0, progress));
-    const usedDays = Math.max(0, Math.round(baseDays - effectiveDays));
 
-    const effectiveDailyOrig = effectiveDays > 0 ? remainingOrig / effectiveDays : dailyOrig;
+    const effectiveDailyOrig = remainingOrig / effectiveDays;
     const effectiveDailyCNY = effectiveDailyOrig * safeRate;
 
     return {
@@ -149,16 +89,10 @@ export function calculateRemainingValue({
         totalCNY,
         dailyOrig: effectiveDailyOrig,
         dailyCNY: effectiveDailyCNY,
-        buyDailyOrig: dailyOrig,
-        renewDailyOrig: effectiveRenewOrig / safeCycle,
         effectiveRenewOrig,
         renewalCycles,
-        diffDays,
-        effectiveDays,
         daysRemaining,
         hoursRemaining,
-        minutesRemaining,
-        usedDays,
         baseDays,
         isExpired: false,
         remainingOrig,
@@ -226,7 +160,6 @@ export function calculateMachineValuation(machine, context = {}) {
     const remainingSettleRaw = convertCurrency(core.remainingOrig, currency, settleCurrency, rates, effectiveCustomRates);
     const remainingSettle = roundCents(remainingSettleRaw);
     const buySettle = roundCents(convertCurrency(buyOrig, currency, settleCurrency, rates, effectiveCustomRates));
-    const renewSettle = roundCents(convertCurrency(renewOrig, currency, settleCurrency, rates, effectiveCustomRates));
     const dailySettle = roundCents(convertCurrency(core.dailyOrig, currency, settleCurrency, rates, effectiveCustomRates));
 
     const name = sanitizeText(String(machine.name || ''), 32);
@@ -246,18 +179,11 @@ export function calculateMachineValuation(machine, context = {}) {
         dueTime,
         tradeTime,
         useExactTime,
-        rawPrice: hasPrice ? String(rawPrice) : '',
         buyOrig,
         renewOrig,
         hasDiffRenewal: hasDiffRenewalActive,
-        rateToCNY,
-        settleRateToCNY,
-        rateDisplay: currency === settleCurrency
-            ? 1
-            : roundCents((rateToCNY / (settleRateToCNY || 1)) * 100) / 100,
         exactExchangeRate: settleRateToCNY > 0 ? rateToCNY / settleRateToCNY : 0,
         buySettle,
-        renewSettle,
         remainingSettle,
         dailySettle,
         hw,

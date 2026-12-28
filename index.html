@@ -35,7 +35,7 @@
         <option value="OVH"></option>
     </datalist>
 
-    <main id="captureRoot" class="w-full max-w-4xl relative">
+    <main class="w-full max-w-4xl relative">
         <!-- 极简顶部栏：标题 + 克制模式切换 + 主题开关 -->
         <header class="flex items-center justify-between mb-3 md:mb-4 px-1 md:px-2 select-none">
             <h1 class="text-xl md:text-3xl font-bold text-slate-600 dark:text-zinc-400 tracking-normal transition-colors flex items-center leading-none">
@@ -51,7 +51,7 @@
 
                 <button id="themeToggle" type="button" aria-label="切换深色/浅色模式" title="切换深色/浅色模式"
                         class="relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none shadow-inner shrink-0">
-                    <span id="themeToggleKnob" class="inline-flex h-4 w-4 transform rounded-full bg-white shadow transition-transform duration-200 translate-x-1 dark:translate-x-6 items-center justify-center">
+                    <span class="inline-flex h-4 w-4 transform rounded-full bg-white shadow transition-transform duration-200 translate-x-1 dark:translate-x-6 items-center justify-center">
                         <svg class="w-3 h-3 text-slate-600 hidden dark:block" fill="currentColor" viewBox="0 0 20 20"><path d="M17.293 13.293A8 8 0 016.707 2.707a8.001 8.001 0 1010.586 10.586z"/></svg>
                         <svg class="w-3 h-3 text-amber-500 dark:hidden" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 2a1 1 0 011 1v1a1 1 0 11-2 0V3a1 1 0 011-1zm4 8a4 4 0 11-8 0 4 4 0 018 0zm-.464 4.95l.707.707a1 1 0 001.414-1.414l-.707-.707a1 1 0 00-1.414 1.414zm2.12-10.607a1 1 0 010 1.414l-.706.707a1 1 0 11-1.414-1.414l.707-.707a1 1 0 011.414 0zM17 11a1 1 0 100 2h1a1 1 0 100-2h-1zm-7 4a1 1 0 011 1v1a1 1 0 11-2 0v-1a1 1 0 011-1zM5.05 6.464A1 1 0 106.465 5.05l-.708-.707a1 1 0 00-1.414 1.414l.707.707zm1.414 8.486l-.707.707a1 1 0 01-1.414-1.414l.707-.707a1 1 0 011.414 1.414zM4 11a1 1 0 100-2H3a1 1 0 000 2h1z" clip-rule="evenodd"/></svg>
                     </span>
@@ -188,7 +188,7 @@
             </section>
 
             <!-- 右侧结果展示区 -->
-            <section id="resultCard" class="glass-pane-right w-full md:w-[43%] p-3.5 md:p-8 flex flex-col relative">
+            <section class="glass-pane-right w-full md:w-[43%] p-3.5 md:p-8 flex flex-col relative">
                 <div class="absolute inset-0 bg-[radial-gradient(circle_at_top_right,_var(--tw-gradient-stops))] from-slate-100/40 dark:from-zinc-800/20 via-transparent to-transparent opacity-50 pointer-events-none"></div>
 
                 <div class="relative z-10 w-full min-w-0 flex-1 flex flex-col justify-start md:justify-center px-0.5 md:px-1">
@@ -214,7 +214,7 @@
                     <div class="result-divider w-full h-px my-2.5 md:my-3.5"></div>
 
                     <!-- 剩余天数与进度条 -->
-                    <div id="daysProgressBlock" class="flex items-center gap-2 md:gap-2.5">
+                    <div class="flex items-center gap-2 md:gap-2.5">
                         <div class="text-[10px] md:text-xs text-slate-500/90 dark:text-zinc-500 font-bold flex items-center gap-1 shrink-0">
                             <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                                 <path d="M7 3h10v1.5c0 2.5-2 4-5 5.5-3-1.5-5-3-5-5.5V3z" fill="#f59e0b"/>
@@ -421,7 +421,7 @@
 
         <footer id="footerWrap" class="mt-2.5 text-center">
             <span class="text-[11px] md:text-[12px] text-slate-400 dark:text-zinc-600 font-medium tabular-nums">
-                <a href="https://github.com/yellowdking/vps-jsq" target="_blank" rel="noopener noreferrer" class="hover:text-amber-500 transition-colors">VPS-JSQ</a> v4.1.0
+                <a href="https://github.com/yellowdking/vps-jsq" target="_blank" rel="noopener noreferrer" class="hover:text-amber-500 transition-colors">VPS-JSQ</a> v__APP_VERSION__
             </span>
         </footer>
     </main>

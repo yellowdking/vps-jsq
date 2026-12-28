@@ -1,77 +1,7 @@
-import { CURRENCY_SYMBOLS, VALID_CYCLES, MAX_MACHINES, MAX_POOL_MEMBERS } from '../core/constants.js';
+import { CURRENCY_SYMBOLS, MAX_MACHINES, MAX_POOL_MEMBERS } from '../core/constants.js';
 import { getNowUTC8, parseDateUTC, parseTimeHHMM, addDaysISO } from '../core/date.js';
 import { calculateMachineValuation } from '../core/valuation.js';
 import { sanitizeText, normalizeHardware } from '../core/specs.js';
-
-/**
- * Parse and validate optional calculator parameters from a URL query string (v2.0.0 compatible).
- */
-export function parseShareParams(search) {
-    if (!search || typeof search !== 'string') return null;
-    const params = new URLSearchParams(search);
-    const result = {};
-    let hasAny = false;
-
-    const price = params.get('price');
-    if (price !== null && price !== '' && Number.isFinite(Number(price)) && Number(price) >= 0) {
-        result.price = String(Number(price));
-        hasAny = true;
-    }
-
-    const currency = params.get('currency')?.toUpperCase();
-    if (currency && Object.prototype.hasOwnProperty.call(CURRENCY_SYMBOLS, currency)) {
-        result.currency = currency;
-        hasAny = true;
-    }
-
-    const cycle = Number(params.get('cycle'));
-    if (VALID_CYCLES.includes(cycle)) {
-        result.cycle = String(cycle);
-        hasAny = true;
-    }
-
-    const dueRaw = params.get('due');
-    if (dueRaw) {
-        const [dPart] = dueRaw.split('_');
-        if (parseDateUTC(dPart) !== null) {
-            result.dueDate = dPart;
-            hasAny = true;
-        }
-    }
-
-    const tradeRaw = params.get('trade');
-    if (tradeRaw) {
-        const [tPart] = tradeRaw.split('_');
-        if (parseDateUTC(tPart) !== null) {
-            result.tradeDate = tPart;
-            hasAny = true;
-        }
-    }
-
-    const rate = params.get('rate');
-    if (rate !== null && rate !== '' && Number.isFinite(Number(rate)) && Number(rate) > 0) {
-        result.customRate = String(Number(rate));
-        hasAny = true;
-    }
-
-    return hasAny ? result : null;
-}
-
-/**
- * Build a shareable query string from current calculator inputs (v2.0.0 compatible).
- */
-export function buildShareQuery({ price, currency, cycle, dueDate, tradeDate, customRate }) {
-    const params = new URLSearchParams();
-    if (price !== '' && price !== undefined && Number(price) >= 0) params.set('price', String(price));
-    if (currency && Object.prototype.hasOwnProperty.call(CURRENCY_SYMBOLS, currency)) params.set('currency', currency);
-    if (VALID_CYCLES.includes(Number(cycle))) params.set('cycle', String(cycle));
-    if (dueDate && parseDateUTC(dueDate) !== null) params.set('due', dueDate);
-    if (tradeDate && parseDateUTC(tradeDate) !== null) params.set('trade', tradeDate);
-    if (customRate !== '' && customRate !== undefined && Number(customRate) > 0 && currency !== 'CNY') {
-        params.set('rate', String(customRate));
-    }
-    return params.toString();
-}
 
 function parseDateTimeToken(token) {
     if (!token || typeof token !== 'string') return { date: '', time: '', hasTime: false };
@@ -114,16 +44,19 @@ function parseSpecParam(specRaw) {
     return { hw, tags };
 }
 
-function encodeSpecSegments(hw = {}, tags = []) {
+function encodeHardware(hw) {
     const norm = normalizeHardware(hw);
     const hwFields = [norm.cpu, norm.mem, norm.disk, norm.traffic, norm.bw];
     while (hwFields.length > 0 && !hwFields[hwFields.length - 1]) {
         hwFields.pop();
     }
+    return hwFields.length === 1 ? `${hwFields[0]}_` : hwFields.join('_');
+}
+
+function encodeSpecSegments(hw, tags) {
     const segs = [];
-    if (hwFields.length > 0) {
-        segs.push(hwFields.length === 1 ? `${hwFields[0]}_` : hwFields.join('_'));
-    }
+    const hardware = encodeHardware(hw);
+    if (hardware) segs.push(hardware);
     if (Array.isArray(tags)) {
         tags.slice(0, 6).forEach((t) => {
             const clean = sanitizeText(String(t || ''), 14);
@@ -226,7 +159,7 @@ export function encodeStateToQuery(state = {}, options = {}) {
             params.set('due', formatDateTimeToken(m.dueDate, m.dueTime || '00:00', useExactTime));
         }
         const mRate = rateFor(cur, m.rate);
-        if (mRate && Number(mRate) > 0 && cur !== 'CNY') params.set('rate', String(mRate));
+        if (mRate) params.set('rate', mRate);
         if (m.hasDiffRenewal && m.renewPrice !== '' && m.renewPrice !== undefined && Number(m.renewPrice) >= 0) {
             params.set('renew', String(m.renewPrice));
         }
@@ -241,15 +174,7 @@ export function encodeStateToQuery(state = {}, options = {}) {
             const renewStr = m.hasDiffRenewal && m.renewPrice !== '' ? String(m.renewPrice) : '';
             const itemAskStr = v.pricing?.scope === 'per_machine' && m.itemAsk !== '' ? String(m.itemAsk) : '';
             const nameStr = sanitizeText(String(m.name || ''), 32);
-            const hwFields = [
-                normalizeHardware(m.hw).cpu,
-                normalizeHardware(m.hw).mem,
-                normalizeHardware(m.hw).disk,
-                normalizeHardware(m.hw).traffic,
-                normalizeHardware(m.hw).bw
-            ];
-            while (hwFields.length > 0 && !hwFields[hwFields.length - 1]) hwFields.pop();
-            const hwStr = hwFields.length === 1 ? `${hwFields[0]}_` : hwFields.join('_');
+            const hwStr = encodeHardware(m.hw);
             const tags = Array.isArray(m.tags) ? m.tags.map((t) => sanitizeText(t, 14)).filter(Boolean).slice(0, 6) : [];
             const row = trimTrailingEmpty([
                 m.price !== '' && m.price !== undefined ? String(m.price) : '0',
@@ -305,13 +230,10 @@ export function encodeStateToQuery(state = {}, options = {}) {
         params.set('ef', `${fees.escrowPct}~${payerCode}`);
     }
 
-    if (options.cardTheme && options.cardTheme !== 'obsidian') {
+    if (options.cardTheme) {
         params.set('theme', options.cardTheme);
     }
-    if (options.showOriginalPrice === false) params.set('ho', '1');
     if (options.showSpecs === false) params.set('hs', '1');
-    if (options.showDetails === false) params.set('hd', '1');
-    if (options.showRates === false) params.set('hr', '1');
 
     return params.toString().replace(/%7E/gi, '~');
 }
@@ -457,9 +379,7 @@ export function decodeStateFromQuery(search, fallbackNow = getNowUTC8()) {
         }
 
         const cur = curRaw && CURRENCY_SYMBOLS[curRaw] ? curRaw : 'USD';
-        const validRate = rate !== null && rate !== '' && Number.isFinite(Number(rate)) && Number(rate) > 0
-            ? String(Number(rate))
-            : '';
+        const validRate = readRate(rate);
         if (validRate && cur !== 'CNY') customRates[cur] = validRate;
 
         const validRenew = renew !== null && renew !== '' && Number.isFinite(Number(renew)) && Number(renew) >= 0
@@ -486,15 +406,12 @@ export function decodeStateFromQuery(search, fallbackNow = getNowUTC8()) {
     const renewalCounts = (params.get('rc') || '').split('.');
     machines.forEach((machine, index) => {
         const count = Number(renewalCounts[index]);
-        machine.prepaidRenewals = machine.hasDiffRenewal && Number.isSafeInteger(count) && count > 0 ? String(count) : '';
+        machine.prepaidRenewals = machine.hasDiffRenewal && Number.isSafeInteger(count) && count > 0 ? count : 0;
     });
 
     const settleRaw = params.get('settle')?.toUpperCase();
     const settleCurrency = settleRaw && CURRENCY_SYMBOLS[settleRaw] ? settleRaw : 'CNY';
-    const srate = Number(params.get('srate'));
-    if (Number.isFinite(srate) && srate > 0 && settleCurrency !== 'CNY') {
-        customRates[settleCurrency] = String(srate);
-    }
+    restoreRate(customRates, settleCurrency, params.get('srate'));
 
     const pm = params.get('pm');
     const pv = params.get('pv');
@@ -554,17 +471,13 @@ export function decodeStateFromQuery(search, fallbackNow = getNowUTC8()) {
         }
     }
 
-    const themeParam = params.get('theme');
-    const cardTheme = themeParam || 'obsidian';
+    const cardTheme = params.get('theme') || 'dark';
 
     return {
         activeTab: 'valuation',
         cardTheme,
         dailyAutoUpdate: !tradeTok.date,
-        showOriginalPrice: params.get('ho') !== '1',
         showSpecs: params.get('hs') !== '1',
-        showDetails: params.get('hd') !== '1',
-        showRates: params.get('hr') !== '1',
         valuation: {
             machines,
             tradeDate,

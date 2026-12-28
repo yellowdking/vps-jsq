@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { calculatePortfolioValuation, calculatePoolShares } from '../src/calculator.js';
-import { CARD_THEME_OPTIONS, renderCardSvg, renderPoolCardSvg, resolveCardTheme } from '../src/card-svg.js';
+import { renderCardSvg, renderPoolCardSvg, resolveCardTheme } from '../src/card-svg.js';
 
 const SAMPLE_STATE = {
     machines: [
@@ -24,8 +24,8 @@ const SAMPLE_STATE = {
 
 test('renderCardSvg renders 704x380 widescreen animated and static glass cards in dark & light themes', () => {
     const portfolio = calculatePortfolioValuation(SAMPLE_STATE, { CNY: 1, USD: 7.0 });
-    for (const opt of CARD_THEME_OPTIONS) {
-        const animatedSvg = renderCardSvg(portfolio, { theme: opt.id, dailyAutoUpdate: true, animated: true });
+    for (const theme of ['dark', 'light']) {
+        const animatedSvg = renderCardSvg(portfolio, { theme, dailyAutoUpdate: true, animated: true });
         assert.match(animatedSvg, /^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" width="704" height="380" viewBox="0 0 704 380"/);
         assert.match(animatedSvg, /<\/svg>$/);
         assert.match(animatedSvg, /@keyframes shine/);
@@ -34,7 +34,7 @@ test('renderCardSvg renders 704x380 widescreen animated and static glass cards i
         assert.equal(animatedSvg.includes('<script'), false);
         assert.equal(animatedSvg.includes('@import'), false);
 
-        const staticSvg = renderCardSvg(portfolio, { theme: opt.id, dailyAutoUpdate: false, animated: false });
+        const staticSvg = renderCardSvg(portfolio, { theme, dailyAutoUpdate: false, animated: false });
         assert.equal(staticSvg.includes('@keyframes shine'), false);
     }
 });

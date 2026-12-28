@@ -47,7 +47,6 @@ export function calculatePortfolioBase(state, rates = DEFAULT_FALLBACK_RATES) {
     );
 
     const activeMachines = allMachines.filter((m) => m.isComplete);
-    const pendingCount = allMachines.length - activeMachines.length;
 
     const fees = state.fees || {};
     const creditOrig = Math.max(0, Number(fees.credit) || 0);
@@ -75,8 +74,6 @@ export function calculatePortfolioBase(state, rates = DEFAULT_FALLBACK_RATES) {
         useExactTime,
         allMachines,
         activeMachines,
-        pendingCount,
-        machinesTotal,
         creditOrig,
         creditCurrency,
         creditSettle,
@@ -153,35 +150,26 @@ export function applyPortfolioPricing(base, state, rates = DEFAULT_FALLBACK_RATE
     const escrowSettle = hasAsk ? roundCents((askPrice * escrowPct) / 100) : 0;
     const escrowSplit = splitFeeCents(escrowSettle, escrowPayer);
 
-    const hasAnyFees = creditSettle > 0 || pushSettle > 0 || escrowSettle > 0;
     const buyerTotal = hasAsk ? roundCents(askPrice + pushSplit.buyer + escrowSplit.buyer) : 0;
     const sellerNet = hasAsk ? roundCents(askPrice - pushSplit.seller - escrowSplit.seller) : 0;
-    const buyerDelta = hasAsk ? roundCents(buyerTotal - totalValue) : 0;
-    const sellerDelta = hasAsk ? roundCents(sellerNet - totalValue) : 0;
 
     return {
         ...base,
-        pricingScope,
         askMode,
         floorInteger,
         hasAsk,
         askPrice,
         askDelta,
         askPremiumPct,
-        hasAnyFees,
         pushOrig,
         pushCurrency,
         pushSettle,
         pushPayer,
-        pushSplit,
         escrowPct,
         escrowPayer,
         escrowSettle,
-        escrowSplit,
         buyerTotal,
-        sellerNet,
-        buyerDelta,
-        sellerDelta
+        sellerNet
     };
 }
 

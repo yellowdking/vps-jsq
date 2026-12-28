@@ -195,7 +195,6 @@ html.dark #themeToggle {
 .icon-due-date { --icon-color: #3b82f6; }
 .icon-trade-date { --icon-color: #7c3aed; }
 .icon-value { --icon-color: #059669; }
-.icon-users { --icon-color: #8b5cf6; }
 
 html.dark .icon-renewal { --icon-color: #60a5fa; }
 html.dark .icon-currency { --icon-color: #fbbf24; }
@@ -203,7 +202,6 @@ html.dark .icon-cycle { --icon-color: #22d3ee; }
 html.dark .icon-due-date { --icon-color: #60a5fa; }
 html.dark .icon-trade-date { --icon-color: #a78bfa; }
 html.dark .icon-value { --icon-color: #34d399; }
-html.dark .icon-users { --icon-color: #a78bfa; }
 
 /* ============ 圆润玻璃输入控件（同心 12px 圆角） ============ */
 .glass-input {

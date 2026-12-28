@@ -1,15 +1,8 @@
-export const CARD_THEME_OPTIONS = [
-    { id: 'dark', label: '深色', dot: '#fbbf24' },
-    { id: 'light', label: '浅色', dot: '#f59e0b' }
-];
-
-const DARK_ALIASES = new Set(['dark', 'night', 'obsidian', 'terminal']);
 const LIGHT_ALIASES = new Set(['light', 'day', 'receipt', 'amber', 'glacier', 'poster']);
 
 export function resolveCardTheme(themeName) {
     const raw = String(themeName || '').trim().toLowerCase();
     if (LIGHT_ALIASES.has(raw)) return { id: 'light', dark: false };
-    if (DARK_ALIASES.has(raw)) return { id: 'dark', dark: true };
     return { id: 'dark', dark: true };
 }
 

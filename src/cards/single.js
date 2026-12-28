@@ -1,4 +1,4 @@
-import { CURRENCY_SYMBOLS } from '../core/constants.js';
+import { CURRENCY_SYMBOLS, CYCLE_OPTIONS } from '../core/constants.js';
 import {
     resolveCardTheme,
     escapeXml,
@@ -14,7 +14,6 @@ import {
     renderBaseDefs
 } from './common.js';
 import { renderMultiMachineSvg } from './multiple.js';
-import { getCycleTheme } from '../cycles.js';
 
 /**
  * Render single-machine or multi-machine valuation card SVG (704x380 widescreen frosted glass).
@@ -60,7 +59,8 @@ export function renderCardSvg(portfolio, options = {}) {
     const cardH = 296;
     const settleSym = portfolio.settleSymbol || '¥';
     const origSym = CURRENCY_SYMBOLS[m.currency] || m.currency;
-    const cycleTheme = getCycleTheme(m.cycleDays || m.baseDays || 365);
+    const cycleTheme = CYCLE_OPTIONS.find((opt) => opt.days === m.cycleDays)
+        ?? CYCLE_OPTIONS.find((opt) => opt.days === 365);
     const cycleColor = dark ? cycleTheme.dark : cycleTheme.light;
 
     const days = Math.max(0, Math.round(m.daysRemaining || 0));
@@ -144,7 +144,7 @@ export function renderCardSvg(portfolio, options = {}) {
     ${renderLabel(icons, p, 'cycle', '付款周期', 48, 205, 13)}
     ${renderLabel(icons, p, 'rate', m.currency === portfolio.settleCurrency ? `结算 · ${portfolio.settleCurrency}` : `汇率 · ${m.currency}`, 172, 205, 16)}
     <rect x="54" y="217" width="66" height="25" rx="9" fill="${cycleColor}" fill-opacity=".12" stroke="${cycleColor}" stroke-opacity=".55"/>
-    <text x="87" y="235" text-anchor="middle" font-size="13.5" font-weight="700" fill="${cycleColor}">${escapeXml(m.cycleLabel || cycleTheme.name)}</text>
+    <text x="87" y="235" text-anchor="middle" font-size="13.5" font-weight="700" fill="${cycleColor}">${escapeXml(m.cycleLabel)}</text>
     <text x="179" y="235" text-anchor="middle" font-weight="400" fill="${p.soft}">${escapeXml(settleSym)}</text>
     <text x="191" y="235" font-size="${fitFontSize(rateVal, 16, 84)}" font-weight="700" fill="${p.amber}">${escapeXml(rateVal)}</text>
     <path d="M172 242.5H276" stroke="${dark ? '#52525b' : '#94a3b8'}"/>

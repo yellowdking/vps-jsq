@@ -13,7 +13,7 @@ function parseSvgDimensions(svgString) {
 /**
  * Clamp scale factor to respect iOS Safari 4096px dimension and ~16MP area limits.
  */
-export function computeSafeScale(width, height, preferredScale = 2) {
+function computeSafeScale(width, height, preferredScale = 2) {
     const maxScale = Math.min(
         preferredScale,
         4096 / Math.max(1, width),
@@ -26,7 +26,7 @@ export function computeSafeScale(width, height, preferredScale = 2) {
 /**
  * Rasterize a self-contained static SVG string into a high-resolution image Blob (WebP or PNG).
  */
-export function svgToImageBlob(svgString, { mimeType = 'image/webp', quality = 0.96, preferredScale = 2 } = {}) {
+function svgToImageBlob(svgString, { mimeType = 'image/webp', quality = 0.96, preferredScale = 2 } = {}) {
     return new Promise((resolve, reject) => {
         const { width, height } = parseSvgDimensions(svgString);
         const scale = computeSafeScale(width, height, preferredScale);
@@ -60,7 +60,7 @@ export function svgToImageBlob(svgString, { mimeType = 'image/webp', quality = 0
     });
 }
 
-export function svgToPngBlob(svgString, preferredScale = 2) {
+function svgToPngBlob(svgString, preferredScale = 2) {
     return svgToImageBlob(svgString, { mimeType: 'image/png', quality: 1.0, preferredScale });
 }
 

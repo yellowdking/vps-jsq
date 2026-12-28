@@ -5,6 +5,5 @@ dist
 .DS_Store
 .trae
 .playwright-cli
-demo.png
 README.md
 docker-compose.yml

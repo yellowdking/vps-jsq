@@ -5,9 +5,6 @@ import {
     addDaysISO,
     formatDateDisplay,
     calculateRemainingValue,
-    buildMarkdownSummary,
-    parseShareParams,
-    buildShareQuery,
     roundCents,
     getNowUTC8,
     convertCurrency,
@@ -109,49 +106,34 @@ test('calculateRemainingValue clamps negative price and rate to zero', () => {
     assert.equal(res.remainingOrig, 0);
 });
 
-test('buildMarkdownSummary formats expected markdown output', () => {
-    const result = calculateRemainingValue({
-        price: 36.5,
-        rate: 7.2,
-        cycleDays: 365,
-        tradeDate: '2026-01-01',
-        dueDate: '2026-04-11'
-    });
-    const md = buildMarkdownSummary({
-        price: '36.5',
-        currency: 'USD',
-        rate: '7.2000',
-        cycleLabel: '年付',
-        tradeDate: '2026-01-01',
-        dueDate: '2026-04-11',
-        result
-    });
-    assert.match(md, /## VPS 剩余价值/);
-    assert.match(md, /1 USD ≈ 7\.2000 CNY/);
-    assert.match(md, /剩余天数：100 天（2026-04-11 到期）/);
-    assert.match(md, /剩余价值：¥72\.00（约 10\.00 USD）/);
+test('the current Markdown trade post includes the valuation, date, daily cost and exchange rate', () => {
+    const value = calculatePortfolioValuation({
+        machines: [{ price: '36.5', currency: 'USD', cycle: 365, dueDate: '2026-04-11' }],
+        tradeDate: '2026-01-01', settleCurrency: 'CNY'
+    }, { USD: 7.2, CNY: 1 });
+    const md = buildTradePost(value, { format: 'markdown' });
+    assert.ok(md.startsWith('### VPS 转让'));
+    assert.ok(md.includes('1 USD ≈ 7.2000 CNY（2026-01-01）'));
+    assert.ok(md.includes('2026-04-11 · 剩余 100 / 365 天'));
+    assert.ok(md.includes('¥0.72 / 天'));
+    assert.ok(md.includes('剩余价值**：¥72.00（原币 $10.00）'));
 });
 
-test('parseShareParams and buildShareQuery round-trip valid parameters and ignore invalid ones', () => {
-    const query = buildShareQuery({
-        price: '29.99',
-        currency: 'USD',
-        cycle: '365',
-        dueDate: '2027-01-01',
-        tradeDate: '2026-01-01',
-        customRate: '7.25'
-    });
-    const parsed = parseShareParams(`?${query}`);
-    assert.deepEqual(parsed, {
-        price: '29.99',
-        currency: 'USD',
-        cycle: '365',
-        dueDate: '2027-01-01',
-        tradeDate: '2026-01-01',
-        customRate: '7.25'
-    });
-
-    assert.equal(parseShareParams('?price=-5&currency=XXX&cycle=999&due=bad'), null);
+test('the current share codec round-trips single quotes and rejects invalid input', () => {
+    const machine = { price: '29.99', currency: 'USD', cycle: 365, dueDate: '2027-01-01', rate: '7.25' };
+    const valuation = { machines: [machine], tradeDate: '2026-01-01' };
+    const restored = decodeStateFromQuery('?' + encodeStateToQuery({ valuation })).valuation;
+    assert.equal(restored.tradeDate, valuation.tradeDate);
+    assert.equal(restored.customRates.USD, '7.25');
+    for (const [field, value] of Object.entries(machine)) {
+        assert.equal(restored.machines[0][field], value);
+    }
+    assert.equal(decodeStateFromQuery('?price=-5&currency=XXX&cycle=-1&due=bad'), null);
+    const custom = decodeStateFromQuery('?price=-5&currency=XXX&cycle=999&due=bad', { date: '2026-01-01', time: '00:00' });
+    assert.equal(custom.valuation.machines[0].price, '');
+    assert.equal(custom.valuation.machines[0].currency, 'USD');
+    assert.equal(custom.valuation.machines[0].dueDate, '2027-01-01');
+    assert.equal(custom.valuation.machines[0].cycle, 999);
 });
 
 test('roundCents and getNowUTC8 handle IEEE-754 edge cases and UTC+8 midnight accurately', () => {
@@ -404,4 +386,31 @@ test('pool links keep manual rates, freeze both live legs for snapshots and reta
     assert.equal(calculatePoolShares(daily.split, rates).members[0].amountSettle, 20);
     const invalid = decodeStateFromQuery('tab=pool&price=10&rate=NaN&srate=-1&settle=EUR');
     assert.deepEqual(invalid.split.customRates, {});
+});
+
+test('invalid dates, expired exact times and partial hours keep distinct states', () => {
+    const machine = { price: 24, rate: 1, cycleDays: 1, tradeDate: '2026-12-28', tradeTime: '12:00', useExactTime: true };
+    const invalid = calculateRemainingValue({ ...machine, dueDate: '2026-02-30' });
+    assert.equal(invalid.validDates, false);
+    assert.equal(invalid.isExpired, false);
+    const expired = calculateRemainingValue({ ...machine, dueDate: machine.tradeDate, dueTime: '11:59' });
+    assert.equal(expired.validDates, true);
+    assert.equal(expired.isExpired, true);
+    assert.equal(expired.remainingOrig, 0);
+    const partial = calculateRemainingValue({ ...machine, dueDate: machine.tradeDate, dueTime: '12:15' });
+    assert.equal(partial.isExpired, false);
+    assert.equal(partial.remainingOrig, 0.25);
+});
+
+test('empty and zero-weight pool results have the same public member fields as normal bills', () => {
+    const base = { currency: 'CNY', price: '10', cycle: 30, method: 'weighted' };
+    const member = { name: '车主', weight: 1, days: 30 };
+    const standard = calculatePoolShares({ ...base, members: [member] });
+    for (const input of [{ price: '0', members: [member] }, { members: [{ ...member, weight: 0 }] }]) {
+        const result = calculatePoolShares({ ...base, ...input });
+        assert.deepEqual(Object.keys(result.members[0]), Object.keys(standard.members[0]));
+        assert.equal(result.members[0].amountSettle, 0);
+        assert.equal(result.members[0].sharePct, 0);
+        assert.doesNotThrow(() => JSON.stringify(result));
+    }
 });
