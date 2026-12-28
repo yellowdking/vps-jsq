@@ -331,3 +331,77 @@ test('encodeStateToQuery and decodeStateFromQuery round-trip multi-machine and p
     });
     assert.match(post, /\[img\]https:\/\/vpsjsq\.wlyarlya\.space\/card\.svg\?/);
 });
+
+test('paid renewals remain priced at renewal rates across the anniversary and expiry', () => {
+    const prepaid = {
+        price: 36.5, rate: 1, cycleDays: 365, hasDiffRenewal: true,
+        renewPrice: 73, prepaidRenewals: 1, dueDate: '2027-12-28'
+    };
+    for (const [days, expected] of [[366, 73.1], [365, 73], [364, 72.8], [1, 0.2], [0, 0]]) {
+        const tradeDate = addDaysISO(prepaid.dueDate, -days);
+        const result = calculateRemainingValue({ ...prepaid, tradeDate });
+        assert.equal(roundCents(result.remainingOrig), expected);
+    }
+    const half = calculateRemainingValue({
+        ...prepaid, tradeDate: '2026-12-28', tradeTime: '12:00', dueTime: '00:00', useExactTime: true
+    });
+    assert.equal(roundCents(half.remainingOrig), 72.9);
+    const cheaper = calculateRemainingValue({ ...prepaid, price: 73, renewPrice: 36.5, tradeDate: '2026-12-28' });
+    assert.equal(cheaper.remainingOrig, 36.5);
+});
+
+test('daily cards retain the inferred renewal history of each machine', () => {
+    const machine = { price: '36.50', currency: 'CNY', cycle: 365, hasDiffRenewal: true, renewPrice: '73', dueDate: '2027-12-28' };
+    for (const machines of [[machine], [machine, { ...machine, prepaidRenewals: '2' }]]) {
+        const query = encodeStateToQuery({ valuation: { tradeDate: '2026-12-27', machines } }, { dailyAutoUpdate: true });
+        assert.equal(new URLSearchParams(query).has('trade'), false);
+        for (const [date, expected] of [['2026-12-27', 73.1], ['2026-12-28', 73], ['2026-12-29', 72.8]]) {
+            const { valuation } = decodeStateFromQuery(query, { date, time: '00:00' });
+            const values = calculatePortfolioValuation(valuation).activeMachines;
+            assert.equal(values[0].remainingSettle, expected);
+            if (machines.length > 1) assert.equal(values[1].renewalCycles, 2);
+        }
+    }
+});
+
+test('snapshots pin both currency legs and fee currencies while daily links only pin overrides', () => {
+    const rates = { USD: 7, EUR: 8, HKD: 0.9, CAD: 5, CNY: 1 };
+    const changed = { USD: 10, EUR: 6, HKD: 1.2, CAD: 4, CNY: 1 };
+    const tradeDate = '2026-12-28';
+    const dueDate = '2027-12-28';
+    const first = { price: '100', currency: 'USD', cycle: 365, dueDate };
+    for (const machines of [[first], [first, { ...first, rate: '7.2' }]]) {
+        const valuation = {
+            tradeDate, machines, settleCurrency: 'EUR',
+            pricing: { askMode: 'price', askValue: '200' },
+            fees: { credit: '15', creditCurrency: 'HKD', pushFee: '7', pushCurrency: 'CAD', pushPayer: 'seller' }
+        };
+        const state = { valuation, ratesInfo: { rates } };
+        const before = calculatePortfolioValuation(valuation, rates);
+        const snapshot = decodeStateFromQuery(encodeStateToQuery(state));
+        const after = calculatePortfolioValuation(snapshot.valuation, changed);
+        assert.equal(after.totalValue, before.totalValue);
+        assert.equal(after.sellerNet, before.sellerNet);
+        assert.equal(after.creditSettle, before.creditSettle);
+        const daily = encodeStateToQuery(state, { dailyAutoUpdate: true });
+        const live = decodeStateFromQuery(daily, { date: tradeDate, time: '00:00' });
+        assert.notEqual(calculatePortfolioValuation(live.valuation, changed).totalValue, before.totalValue);
+    }
+});
+
+test('pool links keep manual rates, freeze both live legs for snapshots and retain the selected date', () => {
+    const split = { price: '100', currency: 'USD', settleCurrency: 'EUR', cycle: 30,
+        method: 'equal', memberCount: 4, benchmark: 'renew', tradeDate: '2026-12-28' };
+    const state = { activeTab: 'split', split, ratesInfo: { rates: { USD: 7, EUR: 8 } },
+        valuation: { customRates: { USD: '7.2' } } };
+    const future = { date: '2027-01-01', time: '12:00' };
+    const snapshot = decodeStateFromQuery(encodeStateToQuery(state), future);
+    assert.equal(snapshot.split.tradeDate, split.tradeDate);
+    const rates = { USD: 8, EUR: 9 };
+    assert.equal(calculatePoolShares(snapshot.split, rates).members[0].amountSettle, 22.5);
+    const daily = decodeStateFromQuery(encodeStateToQuery(state, { dailyAutoUpdate: true }), future);
+    assert.equal(daily.split.tradeDate, future.date);
+    assert.equal(calculatePoolShares(daily.split, rates).members[0].amountSettle, 20);
+    const invalid = decodeStateFromQuery('tab=pool&price=10&rate=NaN&srate=-1&settle=EUR');
+    assert.deepEqual(invalid.split.customRates, {});
+});

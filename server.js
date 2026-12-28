@@ -98,23 +98,13 @@ function buildSvgResponsePayload(search, ratesSnapshot, nowMs = Date.now()) {
 
     const decoded = decodeStateFromQuery(effectiveSearch, nowUTC8);
 
-    const hasExplicitTrade = effectiveParams.has('trade') && Boolean(decoded?.valuation?.tradeDate || decoded?.split?.tradeDate);
-    const hasExplicitRate = effectiveParams.has('rate') || effectiveParams.has('srate');
-
     let svg = '';
-    let etagSeed = '';
     let cacheControl = '';
 
     if (decoded && decoded.activeTab === 'split') {
-        const poolRes = calculatePoolShares(decoded.split, ratesSnapshot.rates, {});
+        const poolRes = calculatePoolShares(decoded.split, ratesSnapshot.rates);
         const theme = effectiveParams.get('theme') || 'dark';
         svg = renderPoolCardSvg(poolRes, { theme, animated });
-        etagSeed = JSON.stringify({
-            kind: 'pool',
-            poolRes,
-            theme,
-            animated
-        });
         const ttl = Math.min(1800, nowUTC8.secToMidnight);
         cacheControl = `public, max-age=${ttl}, s-maxage=${ttl}, stale-while-revalidate=60`;
     } else {
@@ -158,30 +148,14 @@ function buildSvgResponsePayload(search, ratesSnapshot, nowMs = Date.now()) {
             animated
         });
 
-        etagSeed = JSON.stringify({
-            kind: 'val-v4',
-            tradeDate: portfolio.tradeDate,
-            totalValue: portfolio.totalValue,
-            askPrice: portfolio.askPrice,
-            hasAsk: portfolio.hasAsk,
-            machines: portfolio.activeMachines.map((m) => ({
-                n: m.name,
-                c: m.currency,
-                d: m.dueDate,
-                r: m.remainingSettle,
-                rt: m.exactExchangeRate.toFixed(4),
-                b: m.badges
-            })),
-            theme,
-            dailyAutoUpdate,
-            showSpecs,
-            animated
-        });
-
-        const allCny = portfolio.activeMachines.every((m) => m.currency === 'CNY') && portfolio.settleCurrency === 'CNY';
-        if (hasExplicitTrade && (hasExplicitRate || allCny)) {
+        const fixed = (code) => code === 'CNY' || Number(stateForCalc.customRates[code]) > 0;
+        const fixedRates = fixed(portfolio.settleCurrency)
+            && portfolio.activeMachines.every((m) => fixed(m.currency))
+            && (!portfolio.creditOrig || fixed(portfolio.creditCurrency))
+            && (!portfolio.pushOrig || fixed(portfolio.pushCurrency));
+        if (!dailyAutoUpdate && fixedRates) {
             cacheControl = 'public, max-age=86400, s-maxage=604800, stale-while-revalidate=86400';
-        } else if (!hasExplicitTrade && (hasExplicitRate || allCny)) {
+        } else if (fixedRates && !portfolio.useExactTime) {
             const ttl = Math.min(3600, nowUTC8.secToMidnight);
             cacheControl = `public, max-age=${ttl}, s-maxage=${ttl}, must-revalidate`;
         } else {
@@ -190,7 +164,8 @@ function buildSvgResponsePayload(search, ratesSnapshot, nowMs = Date.now()) {
         }
     }
 
-    const etag = `"${crypto.createHash('sha1').update(etagSeed).digest('base64url')}"`;
+    // Cache the rendered representation, including fee settlement, currency and dates.
+    const etag = `"${crypto.createHash('sha256').update(svg).digest('base64url')}"`;
     return { svg, etag, cacheControl };
 }
 

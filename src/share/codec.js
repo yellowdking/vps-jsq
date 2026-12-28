@@ -1,5 +1,6 @@
 import { CURRENCY_SYMBOLS, VALID_CYCLES, MAX_MACHINES, MAX_POOL_MEMBERS } from '../core/constants.js';
 import { getNowUTC8, parseDateUTC, parseTimeHHMM, addDaysISO } from '../core/date.js';
+import { calculateMachineValuation } from '../core/valuation.js';
 import { sanitizeText, normalizeHardware } from '../core/specs.js';
 
 /**
@@ -140,6 +141,16 @@ function trimTrailingEmpty(arr) {
     return copy;
 }
 
+function readRate(raw) {
+    const value = Number(raw);
+    return Number.isFinite(value) && value > 0 ? String(value) : '';
+}
+
+function restoreRate(rates, code, raw) {
+    const value = readRate(raw);
+    if (value && code !== 'CNY') rates[code] = value;
+}
+
 /**
  * Encode full application state (single/multi valuation or split mode) into BBCode/Markdown-safe query string.
  */
@@ -147,6 +158,13 @@ export function encodeStateToQuery(state = {}, options = {}) {
     const params = new URLSearchParams();
     const activeTab = options.tab || state.activeTab || 'valuation';
     const dailyAutoUpdate = Boolean(options.dailyAutoUpdate);
+    const customRates = state.valuation?.customRates || {};
+    // Only persist the currencies actually used. Daily cards keep following live rates.
+    const rateFor = (code, override) => {
+        if (code === 'CNY') return '';
+        return readRate(override) || readRate(customRates[code])
+            || (dailyAutoUpdate ? '' : readRate(state.ratesInfo?.rates?.[code]));
+    };
 
     if (activeTab === 'split' || activeTab === 'pool') {
         const s = state.split || {};
@@ -157,11 +175,16 @@ export function encodeStateToQuery(state = {}, options = {}) {
         if (s.settleCurrency && CURRENCY_SYMBOLS[s.settleCurrency] && s.settleCurrency !== 'CNY') {
             params.set('settle', s.settleCurrency);
         }
+        const source = s.currency || 'USD';
+        const target = s.settleCurrency || 'CNY';
+        const rate = rateFor(source, s.customRates?.[source]);
+        const srate = rateFor(target, s.customRates?.[target]);
+        if (rate) params.set('rate', rate);
+        if (srate && target !== source) params.set('srate', srate);
+        if (options.cardTheme) params.set('theme', options.cardTheme);
         if (Number(s.cycle) > 0) params.set('cycle', String(Math.round(Number(s.cycle))));
-        if (s.benchmark === 'remaining') {
-            if (s.dueDate && parseDateUTC(s.dueDate) !== null) params.set('due', s.dueDate);
-            if (!dailyAutoUpdate && s.tradeDate && parseDateUTC(s.tradeDate) !== null) params.set('trade', s.tradeDate);
-        }
+        if (s.benchmark === 'remaining' && s.dueDate && parseDateUTC(s.dueDate) !== null) params.set('due', s.dueDate);
+        if (!dailyAutoUpdate && s.tradeDate && parseDateUTC(s.tradeDate) !== null) params.set('trade', s.tradeDate);
         if (s.method === 'weighted' && Array.isArray(s.members) && s.members.length > 0) {
             s.members.slice(0, MAX_POOL_MEMBERS).forEach((m) => {
                 const w = Number(m.weight) || 0;
@@ -183,7 +206,11 @@ export function encodeStateToQuery(state = {}, options = {}) {
     const activeMachines = machines.filter((m) => m.price !== '' && m.price !== null && m.price !== undefined);
     const listToEncode = activeMachines.length > 0 ? activeMachines : machines.slice(0, 1);
 
-    const customRates = v.customRates || {};
+    const paidCycles = listToEncode.map((m) => {
+        if (!m.hasDiffRenewal || m.renewPrice === '') return 0;
+        return calculateMachineValuation(m, v).renewalCycles || Number(m.prepaidRenewals) || 0;
+    });
+    if (paidCycles.some(Boolean)) params.set('rc', paidCycles.join('.'));
     const useExactTime = Boolean(v.useExactTime);
     if (!dailyAutoUpdate && v.tradeDate && parseDateUTC(v.tradeDate) !== null) {
         params.set('trade', formatDateTimeToken(v.tradeDate, v.tradeTime || '00:00', useExactTime));
@@ -198,7 +225,7 @@ export function encodeStateToQuery(state = {}, options = {}) {
         if (m.dueDate && parseDateUTC(m.dueDate) !== null) {
             params.set('due', formatDateTimeToken(m.dueDate, m.dueTime || '00:00', useExactTime));
         }
-        const mRate = m.rate || (cur !== 'CNY' && customRates[cur] ? String(customRates[cur]) : '');
+        const mRate = rateFor(cur, m.rate);
         if (mRate && Number(mRate) > 0 && cur !== 'CNY') params.set('rate', String(mRate));
         if (m.hasDiffRenewal && m.renewPrice !== '' && m.renewPrice !== undefined && Number(m.renewPrice) >= 0) {
             params.set('renew', String(m.renewPrice));
@@ -210,7 +237,7 @@ export function encodeStateToQuery(state = {}, options = {}) {
     } else {
         listToEncode.forEach((m) => {
             const cur = CURRENCY_SYMBOLS[m.currency] ? m.currency : 'USD';
-            const mRate = m.rate || (cur !== 'CNY' && customRates[cur] ? String(customRates[cur]) : '');
+            const mRate = rateFor(cur, m.rate);
             const renewStr = m.hasDiffRenewal && m.renewPrice !== '' ? String(m.renewPrice) : '';
             const itemAskStr = v.pricing?.scope === 'per_machine' && m.itemAsk !== '' ? String(m.itemAsk) : '';
             const nameStr = sanitizeText(String(m.name || ''), 32);
@@ -243,7 +270,8 @@ export function encodeStateToQuery(state = {}, options = {}) {
     const settle = CURRENCY_SYMBOLS[v.settleCurrency] ? v.settleCurrency : 'CNY';
     if (settle !== 'CNY') {
         params.set('settle', settle);
-        if (customRates[settle]) params.set('srate', String(customRates[settle]));
+        const srate = rateFor(settle);
+        if (srate) params.set('srate', srate);
     }
 
     const pricing = v.pricing || {};
@@ -264,11 +292,13 @@ export function encodeStateToQuery(state = {}, options = {}) {
 
     const fees = v.fees || {};
     if (Number(fees.credit) > 0) {
-        params.set('cr', `${fees.credit}~${fees.creditCurrency || settle}`);
+        const cur = fees.creditCurrency || settle;
+        params.set('cr', trimTrailingEmpty([fees.credit, cur, rateFor(cur)]).join('~'));
     }
     if (Number(fees.pushFee) > 0) {
         const payerCode = fees.pushPayer === 'seller' ? 's' : fees.pushPayer === 'split' ? 'h' : 'b';
-        params.set('pf', `${fees.pushFee}~${fees.pushCurrency || settle}~${payerCode}`);
+        const cur = fees.pushCurrency || settle;
+        params.set('pf', trimTrailingEmpty([fees.pushFee, cur, payerCode, rateFor(cur)]).join('~'));
     }
     if (Number(fees.escrowPct) > 0) {
         const payerCode = fees.escrowPayer === 'seller' ? 's' : fees.escrowPayer === 'split' ? 'h' : 'b';
@@ -321,14 +351,21 @@ export function decodeStateFromQuery(search, fallbackNow = getNowUTC8()) {
             };
         });
 
+        const source = currency && CURRENCY_SYMBOLS[currency] ? currency : 'USD';
+        const target = settle && CURRENCY_SYMBOLS[settle] ? settle : 'CNY';
+        const customRates = {};
+        restoreRate(customRates, source, params.get('rate'));
+        restoreRate(customRates, target, params.get('srate'));
         return {
             activeTab: 'split',
+            dailyAutoUpdate: !tradeTok.date,
             split: {
+                customRates,
                 benchmark,
                 method: members.length > 0 ? 'weighted' : 'equal',
                 price: price !== null && price !== '' && Number.isFinite(Number(price)) && Number(price) >= 0 ? String(Number(price)) : '',
-                currency: currency && CURRENCY_SYMBOLS[currency] ? currency : 'USD',
-                settleCurrency: settle && CURRENCY_SYMBOLS[settle] ? settle : 'CNY',
+                currency: source,
+                settleCurrency: target,
                 cycle: Number.isFinite(cycle) && cycle > 0 ? Math.round(cycle) : 365,
                 dueDate: dueTok.date || addDaysISO(fallbackNow.date, 365),
                 tradeDate: tradeTok.date || fallbackNow.date,
@@ -446,6 +483,12 @@ export function decodeStateFromQuery(search, fallbackNow = getNowUTC8()) {
         });
     }
 
+    const renewalCounts = (params.get('rc') || '').split('.');
+    machines.forEach((machine, index) => {
+        const count = Number(renewalCounts[index]);
+        machine.prepaidRenewals = machine.hasDiffRenewal && Number.isSafeInteger(count) && count > 0 ? String(count) : '';
+    });
+
     const settleRaw = params.get('settle')?.toUpperCase();
     const settleCurrency = settleRaw && CURRENCY_SYMBOLS[settleRaw] ? settleRaw : 'CNY';
     const srate = Number(params.get('srate'));
@@ -483,19 +526,21 @@ export function decodeStateFromQuery(search, fallbackNow = getNowUTC8()) {
 
     const cr = params.get('cr');
     if (cr) {
-        const [amt = '', cur = settleCurrency] = cr.split('~');
+        const [amt = '', cur = settleCurrency, rate] = cr.split('~');
         if (Number.isFinite(Number(amt)) && Number(amt) > 0) {
             fees.credit = String(Number(amt));
             fees.creditCurrency = CURRENCY_SYMBOLS[cur.toUpperCase()] ? cur.toUpperCase() : settleCurrency;
+            restoreRate(customRates, fees.creditCurrency, rate);
         }
     }
 
     const pf = params.get('pf');
     if (pf) {
-        const [amt = '', cur = settleCurrency, payer = 'b'] = pf.split('~');
+        const [amt = '', cur = settleCurrency, payer = 'b', rate] = pf.split('~');
         if (Number.isFinite(Number(amt)) && Number(amt) > 0) {
             fees.pushFee = String(Number(amt));
             fees.pushCurrency = CURRENCY_SYMBOLS[cur.toUpperCase()] ? cur.toUpperCase() : settleCurrency;
+            restoreRate(customRates, fees.pushCurrency, rate);
             fees.pushPayer = payer === 's' ? 'seller' : payer === 'h' ? 'split' : 'buyer';
         }
     }

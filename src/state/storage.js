@@ -10,7 +10,9 @@ export function loadState() {
     if (decoded) {
         if (decoded.activeTab === 'split' && decoded.split) {
             state.activeTab = 'split';
-            state.split = { ...makeDefaultSplitState(), ...decoded.split };
+            const { customRates, ...split } = decoded.split;
+            state.split = { ...makeDefaultSplitState(), ...split };
+            state.valuation.customRates = customRates;
             return;
         }
         if (decoded.valuation) {

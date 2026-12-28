@@ -21,7 +21,7 @@ export function renderMultiMachineSvg(portfolio, { p, icons, animated, showSpecs
     const amountSize = fitFontSize(`${settleSym} ${amount}`, 62, 290);
     const hasQuote = Boolean(portfolio.hasAsk) && Math.abs(portfolio.askDelta || 0) >= 0.005;
     const premiumNum = Number(portfolio.askDelta || 0);
-    const saleNum = Number(portfolio.askPrice || portfolio.totalValue || 0);
+    const saleNum = Number(portfolio.askPrice ?? portfolio.totalValue ?? 0);
     const premiumColor = premiumNum > 0.005 ? p.green : premiumNum < -0.005 ? p.red : p.muted;
 
     const rows = [];

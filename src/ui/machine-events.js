@@ -1,6 +1,6 @@
 import { CURRENCY_SYMBOLS } from '../core/constants.js';
 import { addDaysISO } from '../core/date.js';
-import { makeMachine, state } from '../state/defaults.js';
+import { makeMachine, state, results } from '../state/defaults.js';
 import { persistState, debouncedPersist } from '../state/storage.js';
 import { els } from './elements.js';
 import { CURRENCY_LABEL_MAP, syncDateDisplayEl, adjustSymbolPadding } from './controls.js';
@@ -20,6 +20,16 @@ export function bindMachineEvents() {
         const idx = Number(t.dataset.idx);
         const m = state.valuation.machines[idx];
 
+        // A later valuation date must not turn already paid renewals back into the first purchase.
+        if (field === 'tradeDate' || field === 'tradeTime') {
+            state.valuation.machines.forEach((machine, i) => {
+                const paid = results.portfolio?.allMachines[i]?.renewalCycles;
+                if (!machine.hasDiffRenewal || !paid || paid <= Number(machine.prepaidRenewals || 0)) return;
+                machine.prepaidRenewals = String(paid);
+                const input = els.machinesContainer.querySelector(`[data-field="prepaidRenewals"][data-idx="${i}"]`);
+                if (input) input.value = machine.prepaidRenewals;
+            });
+        }
         if (field === 'tradeDate') {
             state.valuation.tradeDate = t.value;
             els.machinesContainer.querySelectorAll('input[data-field="tradeDate"]').forEach((el) => {
@@ -35,6 +45,9 @@ export function bindMachineEvents() {
                 m.price = t.value;
             } else if (field === 'renewPrice') {
                 m.renewPrice = t.value;
+            } else if (field === 'prepaidRenewals') {
+                m.prepaidRenewals = t.validity.valid ? t.value : '';
+                t.classList.toggle('input-invalid', !t.validity.valid);
             } else if (field === 'name') {
                 m.name = t.value;
                 if (idx === 0 && document.activeElement !== els.machineNameInput) {

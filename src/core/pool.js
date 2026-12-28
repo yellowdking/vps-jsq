@@ -7,7 +7,7 @@ import { calculateMachineValuation } from './valuation.js';
 /**
  * Compute exact zero-leakage pool split using BigInt Hamilton largest remainder method.
  */
-export function calculatePoolShares(splitState = {}, rates = DEFAULT_FALLBACK_RATES, customRates = {}) {
+export function calculatePoolShares(splitState = {}, rates = DEFAULT_FALLBACK_RATES, customRates = splitState.customRates || {}) {
     const benchmark = splitState.benchmark === 'remaining' ? 'remaining' : 'renew';
     const method = splitState.method === 'weighted' ? 'weighted' : 'equal';
     const currency = CURRENCY_SYMBOLS[splitState.currency] ? splitState.currency : 'USD';

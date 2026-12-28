@@ -91,11 +91,16 @@ export function renderMachinesList() {
                 ${m.hasDiffRenewal ? `
                 <div class="flex items-center gap-3">
                     <span class="text-[11px] font-bold text-slate-500 dark:text-zinc-400 shrink-0">续费价格</span>
-                    <div class="relative flex-1">
+                    <div class="relative flex-1 min-w-0">
                         <span class="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-slate-400 dark:text-zinc-500 pointer-events-none">${escapeXml(sym)}</span>
                         <input type="number" data-field="renewPrice" data-idx="${index}" value="${escapeXml(m.renewPrice)}" min="0" step="0.01" inputmode="decimal" placeholder="0.00"
                                class="glass-input w-full h-9 pl-8 pr-3 text-sm font-medium">
                     </div>
+                    <label class="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-zinc-400 shrink-0" title="到期日前已付款的续费周期数，留空按剩余时间推算">
+                        已续期数
+                        <input type="number" data-field="prepaidRenewals" data-idx="${index}" value="${escapeXml(String(m.prepaidRenewals ?? ''))}" min="0" step="1" inputmode="numeric" placeholder="自动"
+                               class="glass-input w-16 h-9 px-2 text-xs font-medium">
+                    </label>
                 </div>` : ''}
 
                 <div>

@@ -21,14 +21,14 @@ ENV NODE_ENV=production \
 
 WORKDIR /app
 
-COPY --chown=node:node package.json server.js ./
+COPY --chown=node:node package.json server.js LICENSE ./
 COPY --chown=node:node src ./src
 COPY --chown=node:node --from=builder /app/dist ./dist
 
 LABEL org.opencontainers.image.title="vps-jsq" \
       org.opencontainers.image.description="VPS 剩余价值计算器 (Docker 3000 端口)" \
       org.opencontainers.image.source="https://github.com/yellowdking/vps-jsq" \
-      org.opencontainers.image.licenses="MIT"
+      org.opencontainers.image.licenses="Apache-2.0"
 
 USER node
 

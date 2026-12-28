@@ -1,22 +1,13 @@
-import { encodeStateToQuery } from '../share/codec.js';
+import { encodeStateToQuery, decodeStateFromQuery } from '../share/codec.js';
+import { calculatePortfolioValuation } from '../core/portfolio.js';
+import { calculatePoolShares } from '../core/pool.js';
 import { resolveCardTheme } from '../cards/common.js';
 import { renderCardSvg } from '../cards/single.js';
 import { renderPoolCardSvg } from '../cards/pool.js';
-import { state, results } from '../state/defaults.js';
+import { state } from '../state/defaults.js';
 import { els } from './elements.js';
 import { showToast, copyText, flashButtonCopied } from './clipboard.js';
 import { svgToWebpBlob, copySvgAsPng } from '../export-image.js';
-
-function buildShareCardUrl() {
-    const query = encodeStateToQuery(state, {
-        tab: state.activeTab,
-        dailyAutoUpdate: state.modal.dailyAutoUpdate,
-        cardTheme: state.modal.theme
-    });
-    const params = new URLSearchParams(query);
-    params.set('theme', state.modal.theme);
-    return `${window.location.origin}/card.svg?${params.toString().replace(/%7E/gi, '~')}`;
-}
 
 export function openImageModal() {
     state.modal.open = true;
@@ -55,19 +46,26 @@ export function updateModalPreview() {
     els.openSvgLink.removeAttribute('href');
     els.copySvgBtn.querySelector('span').textContent = 'SVG 链接';
 
-    state.modal.svgUrl = buildShareCardUrl();
+    const query = encodeStateToQuery(state, {
+        dailyAutoUpdate: state.modal.dailyAutoUpdate,
+        cardTheme: state.modal.theme
+    });
+    state.modal.svgUrl = `${window.location.origin}/card.svg?${query}`;
+    // Preview the shared dates and rates, even when the form uses a different trade date.
+    const shared = decodeStateFromQuery(query);
+    const isPool = shared.activeTab === 'split';
+    const render = isPool ? renderPoolCardSvg : renderCardSvg;
+    const value = isPool
+        ? calculatePoolShares(shared.split, state.ratesInfo.rates)
+        : calculatePortfolioValuation(shared.valuation, state.ratesInfo.rates);
     const opts = {
         theme: state.modal.theme,
         dailyAutoUpdate: state.modal.dailyAutoUpdate,
         showSpecs: true
     };
 
-    const animatedSvg = state.activeTab === 'split'
-        ? renderPoolCardSvg(results.pool, { ...opts, animated: true })
-        : renderCardSvg(results.portfolio, { ...opts, animated: true });
-    state.modal.staticSvg = state.activeTab === 'split'
-        ? renderPoolCardSvg(results.pool, { ...opts, animated: false })
-        : renderCardSvg(results.portfolio, { ...opts, animated: false });
+    const animatedSvg = render(value, { ...opts, animated: true });
+    state.modal.staticSvg = render(value, { ...opts, animated: false });
 
     els.svgPreviewHost.innerHTML = animatedSvg;
 }

@@ -15,6 +15,7 @@ export function calculateRemainingValue({
     tradeDate,
     hasDiffRenewal = false,
     renewPrice = '',
+    prepaidRenewals = 0,
     dueTime = '',
     tradeTime = '',
     useExactTime = false
@@ -126,12 +127,16 @@ export function calculateRemainingValue({
 
     // FIFO amortized remaining value across current & pre-paid renewal cycles
     const cyclesCount = Math.ceil(effectiveDays / safeCycle);
-    const kRenew = Math.max(0, cyclesCount - 1);
-    const dBuy = effectiveDays - kRenew * safeCycle;
-    const remainingOrig = kRenew * effectiveRenewOrig + (dBuy / safeCycle) * safePrice;
+    // The paid renewal periods end at dueDate. They remain renewals after the purchase period elapses.
+    const paid = Number(prepaidRenewals);
+    const renewalCycles = Math.max(cyclesCount - 1,
+        hasValidRenew && Number.isSafeInteger(paid) && paid > 0 ? paid : 0);
+    const renewalDays = Math.min(effectiveDays, renewalCycles * safeCycle);
+    const buyDays = effectiveDays - renewalDays;
+    const remainingOrig = (renewalDays / safeCycle) * effectiveRenewOrig + (buyDays / safeCycle) * safePrice;
     const remainingCNY = remainingOrig * safeRate;
 
-    const baseDays = safeCycle * cyclesCount;
+    const baseDays = safeCycle * (renewalCycles + 1);
     const progress = (effectiveDays / baseDays) * 100;
     const visualProgress = Math.min(100, Math.max(0, progress));
     const usedDays = Math.max(0, Math.round(baseDays - effectiveDays));
@@ -147,6 +152,7 @@ export function calculateRemainingValue({
         buyDailyOrig: dailyOrig,
         renewDailyOrig: effectiveRenewOrig / safeCycle,
         effectiveRenewOrig,
+        renewalCycles,
         diffDays,
         effectiveDays,
         daysRemaining,
@@ -206,6 +212,7 @@ export function calculateMachineValuation(machine, context = {}) {
         tradeDate,
         hasDiffRenewal: Boolean(machine.hasDiffRenewal),
         renewPrice: machine.renewPrice,
+        prepaidRenewals: machine.prepaidRenewals,
         dueTime,
         tradeTime,
         useExactTime

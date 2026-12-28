@@ -25,6 +25,7 @@ export function makeMachine(overrides = {}) {
         dueTime: '00:00',
         hasDiffRenewal: false,
         renewPrice: '',
+        prepaidRenewals: '',
         rate: '',
         itemAsk: '',
         hw: { cpu: '', mem: '', disk: '', traffic: '', bw: '' },

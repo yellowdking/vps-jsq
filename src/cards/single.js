@@ -73,9 +73,9 @@ export function renderCardSvg(portfolio, options = {}) {
     const amount = Number(portfolio.totalValue || 0).toFixed(2);
     const amountSize = fitFontSize(`${settleSym} ${amount}`, 68, 304);
 
-    const hasQuote = Boolean(portfolio.hasAsk) && (Math.abs(portfolio.askDelta || 0) >= 0.005 || Math.abs((portfolio.askPrice || 0) - (portfolio.totalValue || 0)) >= 0.005);
+    const hasQuote = Boolean(portfolio.hasAsk) && (Math.abs(portfolio.askDelta) >= 0.005 || portfolio.pushSettle > 0 || portfolio.escrowSettle > 0);
     const premiumNum = Number(portfolio.askDelta || 0);
-    const saleNum = Number(portfolio.askPrice || portfolio.totalValue || 0);
+    const saleNum = Number(portfolio.askPrice ?? portfolio.totalValue ?? 0);
     const hasFeeNote = hasQuote && (portfolio.pushSettle > 0 || portfolio.escrowSettle > 0);
 
     const priceDisplay = m.hasDiffRenewal

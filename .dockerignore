@@ -7,5 +7,4 @@ dist
 .playwright-cli
 demo.png
 README.md
-LICENSE
 docker-compose.yml
